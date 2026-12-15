@@ -74,7 +74,7 @@
             </TextBlock>
             <TextBlock Text="{Binding Heading}" FontSize="18" FontWeight="SemiBold" TextWrapping="Wrap"/>
             <DockPanel Margin="0,10,0,0" LastChildFill="False">
-                <Button DockPanel.Dock="Right" Content="{mue:T Update_GitHub}" Click="GitHub_Click" FontSize="12" Padding="0,3" Margin="12,0,0,0">
+                <Button x:Name="GitHubButton" DockPanel.Dock="Right" Content="{mue:T Update_GitHub}" Click="GitHub_Click" FontSize="12" Padding="12,3" Margin="12,0,0,0">
                     <Button.Style><Style TargetType="Button" BasedOn="{StaticResource SecondaryButton}">
                         <Setter Property="Foreground" Value="{DynamicResource Brush.AccentText}"/>
                         <Setter Property="Background" Value="{DynamicResource Brush.Surface}"/>

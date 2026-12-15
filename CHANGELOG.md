@@ -1,5 +1,9 @@
 # Historique
 
+## 0.6.4 — 2026-12-15
+
+- Correctif : le bouton « Voir sur GitHub » d'`UpdatesDialog` n'avait aucune marge à gauche ni à droite du texte sous WPF (6 px sous Avalonia). Marge intérieure de 12 px des deux côtés. Signalé par PicaLite.
+
 ## 0.6.3 — 2026-11-07
 
 - Correctif de la pastille : à l'appui sans nouvelle version, le fond `Brush.Border` rendait le texte invisible en contraste élevé (couleur du texte système des deux côtés, 1:1). L'appui garde le fond `Brush.SurfaceMuted` et prend un contour `Brush.Accent` (WPF et Avalonia). Test : chaque fond de la pastille garde son texte lisible (AA) en clair, en sombre et en contraste élevé. Signalé par PicaLite.

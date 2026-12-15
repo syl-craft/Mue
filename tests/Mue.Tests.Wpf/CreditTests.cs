@@ -46,6 +46,21 @@ public partial class UpdateConsentTests
     });
 
     [Fact]
+    public Task GitHub_button_keeps_a_margin_around_its_text() => WpfTestHost.Run(() =>
+    {
+        var host = new Host();
+        using var service = AvailableService(host);
+        var window = new UpdatesDialog(service, host);
+        try
+        {
+            var padding = Button(window, "GitHubButton").Padding;
+            Assert.Equal(12, padding.Left);
+            Assert.Equal(12, padding.Right);
+        }
+        finally { window.Close(); }
+    });
+
+    [Fact]
     public Task Credit_can_be_hidden_by_the_host() => WpfTestHost.Run(() =>
     {
         var host = new Host();
