@@ -57,7 +57,9 @@ de l'hôte. Celui-ci fournit :
 
 L'hôte résident appelle StartPolling puis Dispose à l'arrêt. La recherche commence après
 20 secondes, réévalue toutes les 15 minutes la permission et la préférence, et respecte six heures
-entre recherches. Aucun téléchargement ne déclenche à lui seul l'application de la mise à jour.
+entre recherches. Avec `UpdateServiceOptions.AutomaticCheck = AutomaticCheck.AtStartup`, elle ne
+cherche qu'une fois, 20 secondes après le lancement, même si la dernière recherche date de moins de
+six heures, puis plus jamais. Aucun téléchargement ne déclenche à lui seul l'application de la mise à jour.
 
 `ShutdownBehavior` décrit le comportement de l'installeur : `Refuse` refuse les programmes
 encore ouverts, `AskToQuit` leur demande de quitter, `Kill` les arrête. Le backend Velopack

@@ -36,7 +36,7 @@
 
 | Feature | |
 |---|---|
-| 🔎 **Scheduled search** | First check 20 s after start, then every 6 h at most; cancelled on shutdown |
+| 🔎 **Scheduled search** | First check 20 s after start, then every 6 h at most, or only at startup (`AutomaticCheck.AtStartup`); cancelled on shutdown |
 | 🏷️ **Version badge** | A standalone `UpdateBadge` control: `v1.2.0 → 1.3.0`, one click to the update window |
 | 📝 **Release notes** | Markdown notes, progress and state in a ready-made dialog |
 | 🛑 **Blocking programs** | Lists what uses your files, grouped; close some, leave the rest to the installer |

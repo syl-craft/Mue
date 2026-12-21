@@ -97,6 +97,49 @@ public class UpdateInjectionTests
     }
 
     [Fact]
+    public async Task StartupScheduleChecksOnceAfterLaunchEvenWithinSixHours()
+    {
+        var time = new ManualTime();
+        var backend = new FakeUpdateBackend();
+        var schedule = new MemoryUpdateSchedule();
+        schedule.RecordCheck(time.GetUtcNow().AddMinutes(-5));
+        using var service = new UpdateService(backend, new()
+        {
+            Schedule = schedule, Time = time, AutomaticCheck = AutomaticCheck.AtStartup,
+        });
+        service.StartPolling();
+        Assert.Equal(TimeSpan.FromSeconds(20), time.LastDelay);
+
+        time.Advance(TimeSpan.FromSeconds(20));
+        await Until(() => backend.Checks == 1);
+        Assert.Equal(time.GetUtcNow(), schedule.LastCheck);
+
+        time.Advance(TimeSpan.FromHours(24));
+        await Task.Delay(50);
+        Assert.Equal(1, backend.Checks);
+        Assert.Equal(1, time.TimerCount);
+    }
+
+    [Theory]
+    [InlineData(false, true)]
+    [InlineData(true, false)]
+    public async Task StartupScheduleRespectsPermissionAndAutomatic(bool allowed, bool automatic)
+    {
+        var time = new ManualTime();
+        var backend = new FakeUpdateBackend();
+        using var service = new UpdateService(backend, new()
+        {
+            Time = time, CanSearch = () => allowed, AutomaticCheck = AutomaticCheck.AtStartup,
+        });
+        service.Automatic = automatic;
+        service.StartPolling();
+        time.Advance(TimeSpan.FromSeconds(20));
+        await Task.Delay(50);
+        Assert.Equal(0, backend.Checks);
+        Assert.Equal(1, time.TimerCount);
+    }
+
+    [Fact]
     public async Task PollingRechecksPermissionAndAutomaticOnEachCycle()
     {
         var time = new ManualTime();

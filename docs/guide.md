@@ -57,6 +57,8 @@ The host provides:
 
 A resident host calls StartPolling, then Dispose at shutdown. The search starts after 20 seconds,
 re-evaluates permission and preference every 15 minutes, and keeps six hours between searches.
+With `UpdateServiceOptions.AutomaticCheck = AutomaticCheck.AtStartup`, it searches only once,
+20 seconds after start, even if the last search is less than six hours old, then never again.
 No download ever triggers the update on its own.
 
 `ShutdownBehavior` describes what the installer does: `Refuse` refuses programs that are still

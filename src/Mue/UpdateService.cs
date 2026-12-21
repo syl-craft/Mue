@@ -234,6 +234,11 @@ public sealed class UpdateService : INotifyPropertyChanged, IDisposable
         try
         {
             await Task.Delay(TimeSpan.FromSeconds(20), _options.Time, _lifetime.Token);
+            if (_options.AutomaticCheck == AutomaticCheck.AtStartup)
+            {
+                if (_options.CanSearch() && Automatic && CanCheck) _ = CheckAsync(automatic: true);
+                return;
+            }
             while (!_lifetime.IsCancellationRequested)
             {
                 var allowed = _options.CanSearch() && Automatic;

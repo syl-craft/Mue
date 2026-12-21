@@ -1,5 +1,9 @@
 # Historique
 
+## 0.7.0 — 2026-12-21
+
+- Option `UpdateServiceOptions.AutomaticCheck` : `Periodic` (défaut, inchangé : 20 s après le lancement, puis toutes les 15 min, au plus une fois toutes les 6 h) ou `AtStartup` (une seule recherche, 20 s après le lancement, même si la dernière date de moins de 6 h ; plus aucun réveil ensuite). La permission (`CanSearch`) et la préférence (`Automatic`) restent respectées. Demandé par AlterVNC.
+
 ## 0.6.4 — 2026-12-15
 
 - Correctif : le bouton « Voir sur GitHub » d'`UpdatesDialog` n'avait aucune marge à gauche ni à droite du texte sous WPF (6 px sous Avalonia). Marge intérieure de 12 px des deux côtés. Signalé par PicaLite.
