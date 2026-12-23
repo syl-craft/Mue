@@ -1,6 +1,10 @@
 # Clips de démonstration de Mue
 
-Repris de DockPad `tools/MotionDemo` : chaque clip est une page HTML dont `render(t)` pose l'état exact de
+Moteur commun du skill `videos-demo` : `render.mjs`, `verify.mjs`, `motion-lib.mjs`, `shared/engine.js`,
+`shared/kit.js` et `shared/kit.css` sont des copies, mises à jour par `Update-VideoDemo.ps1` du skill et jamais
+modifiées ici. Réglages du projet : `motion.config.json`. Contrôle : `node verify.mjs`.
+
+Chaque clip est une page HTML dont `render(t)` pose l'état exact de
 l'instant t. `render.mjs` la capture image par image dans Chromium headless, puis ffmpeg produit le MP4
 1080p 60 i/s et le GIF 960 px 20 i/s.
 

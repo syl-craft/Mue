@@ -1,0 +1,40 @@
+{
+  "name": "Mue",
+  "port": 4174,
+  "accent": "#D9771A",
+  "themes": [
+    "light",
+    "dark"
+  ],
+  "langs": [],
+  "output": {
+    "env": "MUE_MEDIA_DIR",
+    "dir": "../../../Mue-media/videos"
+  },
+  "staticDirs": {},
+  "allowNetwork": false,
+  "gif": {
+    "width": 960,
+    "fps": 20,
+    "maxMB": 5,
+    "colors": [
+      192,
+      128,
+      96
+    ],
+    "long": {
+      "afterSeconds": 10,
+      "width": 720,
+      "fps": 10
+    }
+  },
+  "samples": {},
+  "clips": {},
+  "text": {
+    "minGifPx": 11,
+    "ambientMinGifPx": 5,
+    "read": [
+      ".legend"
+    ]
+  }
+}
