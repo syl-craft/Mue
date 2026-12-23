@@ -334,7 +334,7 @@
   <data name="Install_Relaunched" xml:space="preserve"><value>relancé par {0} · essai {1} sur 3</value></data>
   <data name="Install_RespawnNote" xml:space="preserve"><value>{0} a relancé un programme aussitôt fermé. Mue le referme, trois essais au plus ; au-delà, fermez la fenêtre ou la session {0}.</value></data>
   <data name="Install_NotesTitle" xml:space="preserve"><value>Nouveautés de {0}</value></data>
-  <data name="Install_AllNotes" xml:space="preserve"><value>Voir toutes les nouveautés</value></data>
+  <data name="Install_AllNotes" xml:space="preserve"><value>Toutes les nouveautés</value></data>
   <data name="Install_RetryOne" xml:space="preserve"><value>Fermer {0} et réessayer</value></data>
   <data name="Install_Retry" xml:space="preserve"><value>Réessayer</value></data>
   <data name="Install_RollbackDirectory" xml:space="preserve"><value>Un programme garde le dossier de {AppName} ouvert</value></data>
@@ -344,4 +344,21 @@
   <data name="Install_StepFailed" xml:space="preserve"><value>échec</value></data>
   <data name="Install_SelectGroup" xml:space="preserve"><value>Choisissez au moins un groupe</value></data>
   <data name="Install_StepChecked" xml:space="preserve"><value>Programmes vérifiés</value></data>
+  <data name="Notes_WindowTitle" xml:space="preserve"><value>Nouveautés de {AppName}</value></data>
+  <data name="Notes_Heading" xml:space="preserve"><value>Quoi de neuf dans {AppName}</value></data>
+  <data name="Notes_News" xml:space="preserve"><value>Nouveautés</value></data>
+  <data name="Notes_Fixes" xml:space="preserve"><value>Corrections</value></data>
+  <data name="Notes_NewsCount" xml:space="preserve"><value>{0} {0:plural:nouveauté|nouveautés}</value></data>
+  <data name="Notes_FixCount" xml:space="preserve"><value>{0} {0:plural:correction|corrections}</value></data>
+  <data name="Notes_Previous" xml:space="preserve"><value>Nouveauté précédente</value></data>
+  <data name="Notes_Next" xml:space="preserve"><value>Nouveauté suivante</value></data>
+  <data name="Notes_Gif" xml:space="preserve"><value>GIF</value></data>
+  <data name="Notes_Position" xml:space="preserve"><value>{0}/{1}</value></data>
+  <data name="Notes_Versions" xml:space="preserve"><value>Versions</value></data>
+  <data name="Notes_Since" xml:space="preserve"><value>Depuis votre {0}</value></data>
+  <data name="Notes_Older" xml:space="preserve"><value>Plus anciennes</value></data>
+  <data name="Notes_Installed" xml:space="preserve"><value>INSTALLÉE</value></data>
+  <data name="Notes_VersionTitle" xml:space="preserve"><value>{AppName} {0}</value></data>
+  <data name="Notes_GitHub" xml:space="preserve"><value>Voir sur GitHub ↗</value></data>
+  <data name="Notes_FinishedTransition" xml:space="preserve"><value>Terminé · {0} → {1}</value></data>
 </root>

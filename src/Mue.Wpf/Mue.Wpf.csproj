@@ -6,6 +6,7 @@
     <Description>Dialogues WPF de mise à jour, habillés et traduits par l'application hôte.</Description>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="SkiaSharp" Version="3.119.4" />
     <Compile Include="../Shared/*.cs" Link="Shared/%(Filename)%(Extension)" />
     <ProjectReference Include="../Mue/Mue.csproj" />
     <InternalsVisibleTo Include="Mue.Tests.Wpf" />

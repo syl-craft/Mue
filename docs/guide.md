@@ -490,3 +490,5 @@ New host-overridable `UpdateStyleKeys` brushes: `Brush.Success`, `Brush.Warning`
 Call `MueStyles.AddMissingDefaults` to fill new missing keys in an existing host palette.
 
 See [the palette, compatibility details and visual checks](installation-ui.md) (French).
+
+Since 0.9.0, success UI includes a slideshow and native release history. See [sources, Markdown, media and host migration](release-notes.md).

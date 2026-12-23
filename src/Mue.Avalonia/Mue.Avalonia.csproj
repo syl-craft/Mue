@@ -5,6 +5,7 @@
     <Description>Fenêtres et indicateur de mise à jour Mue pour Avalonia.</Description>
   </PropertyGroup>
   <ItemGroup>
+    <PackageReference Include="SkiaSharp" Version="3.119.4" />
     <Compile Include="../Shared/*.cs" Link="Shared/%(Filename)%(Extension)" />
     <PackageReference Include="Avalonia" Version="[12.2.2]" />
     <ProjectReference Include="../Mue/Mue.csproj" />

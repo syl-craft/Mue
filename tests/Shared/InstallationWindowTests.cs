@@ -119,12 +119,15 @@ public sealed class InstallationWindowTests
             CheckAndClose(owner.OwnedWindows.OfType<UpdateBlockersDialog>().Single());
 #endif
             Assert.Equal(UpdateLaunchResult.Succeeded, (await pending).Result);
-            Assert.Equal("unused", opened);
+            Assert.Null(opened);
             void CheckAndClose(UpdateBlockersDialog window)
             {
                 Assert.Equal(UpdateInstallationPhase.Succeeded, window.Presentation.Phase);
-                Assert.Contains("3.0", Find<TextBlock>(window, "Heading").Text);
+                Assert.Contains("3.0", window.Title);
                 var notes = Find<Button>(window, "PostponeButton"); Assert.False(notes.IsCancel); Assert.True(Find<Button>(window, "CloseButton").IsCancel);
+#if MUE_WPF
+                _ = window.Dispatcher.BeginInvoke(() => window.OwnedWindows.Cast<Window>().OfType<ReleaseNotesDialog>().Single().Close());
+#endif
                 notes.RaiseEvent(new
 #if MUE_WPF
                     System.Windows.RoutedEventArgs(System.Windows.Controls.Button.ClickEvent)
@@ -132,6 +135,9 @@ public sealed class InstallationWindowTests
                     global::Avalonia.Interactivity.RoutedEventArgs(Button.ClickEvent)
 #endif
                 );
+#if !MUE_WPF
+                window.OwnedWindows.OfType<ReleaseNotesDialog>().Single().Close();
+#endif
                 Assert.True(window.IsVisible); window.Close();
             }
         }
@@ -178,7 +184,7 @@ public sealed class InstallationWindowTests
                     if (phase == "echec") { dialog.Diagnosis = new(new(UpdateLaunchResult.RolledBack, "2.4.0", "2.3.0"), UpdateRollbackCause.FilesInUse, new(blockers)); p = p with { Phase = UpdateInstallationPhase.Failed }; }
                     dialog.Preview(p);
                     var retry = Find<Button>(dialog, "RetryButton"); Assert.Equal(UpdateTexts.T("Install_SearchAgain"), AutomationProperties.GetName(retry));
-                    Assert.Equal(p.Title, Find<TextBlock>(dialog, "Heading").Text);
+                    Assert.Equal(phase == "installe" ? UpdateTexts.T("Notes_Heading") : p.Title, Find<TextBlock>(dialog, "Heading").Text);
                     Assert.Equal(p.Busy ? p.BusyLabel : Find<Button>(dialog, "CloseButton").Content, Find<Button>(dialog, "CloseButton").Content);
                     Assert.Equal(!p.Busy, Find<Button>(dialog, "CloseButton").IsEnabled);
                     Save(dialog, phase, dark, scale);

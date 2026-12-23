@@ -21,11 +21,13 @@ public sealed record VelopackBackendOptions(string GitHubUrl)
     public bool LatestReleaseOnly { get; init; }
 }
 
-public sealed class VelopackBackend : IUpdateBackend, IUpdateRollbackLog
+public sealed class VelopackBackend : IUpdateBackend, IUpdateRollbackLog, IUpdateNotesSource
 {
     // Absent quand l'appli n'a pas appelé VelopackApp.Run et qu'aucun locator n'est fourni (tests de l'appli complète) :
     // le backend se dit alors non installé, et UpdateService ne cherche, ne télécharge ni n'applique rien.
     private readonly UpdateManager? _manager;
+    private readonly System.Collections.Concurrent.ConcurrentDictionary<string, UpdateVersionNotes> _notes = new();
+    public Task<IReadOnlyList<UpdateVersionNotes>> GetNotesAsync(CancellationToken token = default) => Task.FromResult<IReadOnlyList<UpdateVersionNotes>>(_notes.Values.ToArray());
     private readonly VelopackBackendOptions _options;
     private static readonly HttpClient Http = new() { Timeout = Timeout.InfiniteTimeSpan };
     private readonly Func<CancellationToken, UpdateManager>? _createCheckManager;
@@ -35,7 +37,7 @@ public sealed class VelopackBackend : IUpdateBackend, IUpdateRollbackLog
     {
         _options = options;
         if (locator == null && VelopackLocator.IsCurrentSet == false) return;
-        _createCheckManager = token => new UpdateManager(CreateSource(options, new UpdateDownloader(http, token, options.UserAgent)), locator: locator);
+        _createCheckManager = token => new UpdateManager(CreateSource(options, new UpdateDownloader(http, token, options.UserAgent, RememberFeed)), locator: locator);
         _manager = _createCheckManager(CancellationToken.None);
     }
     public VelopackBackend(UpdateManager manager, VelopackBackendOptions options)
@@ -95,10 +97,28 @@ public sealed class VelopackBackend : IUpdateBackend, IUpdateRollbackLog
         }
     }
 
-    private sealed class UpdateDownloader(HttpClient http, CancellationToken checkingToken, string userAgent) : IFileDownloader
+    internal void RememberFeed(string json)
     {
-        public async Task<string> DownloadString(string url, IDictionary<string, string>? headers = null, double timeout = 30) =>
-            Encoding.UTF8.GetString(await DownloadBytes(url, headers, timeout));
+        try
+        {
+            using var document = JsonDocument.Parse(json);
+            if (document.RootElement.ValueKind != JsonValueKind.Object || !document.RootElement.TryGetProperty("Assets", out var assets) || assets.ValueKind != JsonValueKind.Array) return;
+            foreach (var asset in assets.EnumerateArray())
+                if (asset.ValueKind == JsonValueKind.Object && asset.TryGetProperty("Version", out var version) && version.ValueKind == JsonValueKind.String && asset.TryGetProperty("NotesMarkdown", out var notes)
+                    && notes.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(notes.GetString())
+                    && (!asset.TryGetProperty("Type", out var type) || type.ValueKind == JsonValueKind.String && type.GetString() == "Full"))
+                    _notes[version.GetString()!] = new(version.GetString()!, notes.GetString()!);
+        }
+        catch (JsonException) { }
+    }
+
+    private sealed class UpdateDownloader(HttpClient http, CancellationToken checkingToken, string userAgent, Action<string> remember) : IFileDownloader
+    {
+        public async Task<string> DownloadString(string url, IDictionary<string, string>? headers = null, double timeout = 30)
+        {
+            var json = Encoding.UTF8.GetString(await DownloadBytes(url, headers, timeout));
+            return json;
+        }
 
         public async Task<byte[]> DownloadBytes(string url, IDictionary<string, string>? headers = null, double timeout = 30)
         {
@@ -110,7 +130,10 @@ public sealed class VelopackBackend : IUpdateBackend, IUpdateRollbackLog
                 foreach (var header in headers) request.Headers.TryAddWithoutValidation(header.Key, header.Value);
             using var response = await http.SendAsync(request, HttpCompletionOption.ResponseHeadersRead, cancellation.Token).ConfigureAwait(false);
             response.EnsureSuccessStatusCode();
-            return await response.Content.ReadAsByteArrayAsync(cancellation.Token).ConfigureAwait(false);
+            var bytes = await response.Content.ReadAsByteArrayAsync(cancellation.Token).ConfigureAwait(false);
+            // Velopack lit aussi les flux JSON par DownloadBytes, sans passer par DownloadString.
+            remember(Encoding.UTF8.GetString(bytes));
+            return bytes;
         }
 
         public Task DownloadFile(string url, string targetFile, Action<int>? progress = null,

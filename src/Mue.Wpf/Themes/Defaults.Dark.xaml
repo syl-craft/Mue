@@ -32,4 +32,12 @@
     <SolidColorBrush x:Key="Brush.Footer" Color="#1C1C1C"/>
     <SolidColorBrush x:Key="Brush.ActionForeground" Color="#0A1A2A"/>
     <SolidColorBrush x:Key="Brush.DangerForeground" Color="#202020"/>
+    <SolidColorBrush x:Key="Brush.NotesNewText" Color="#9CCBFF"/>
+    <SolidColorBrush x:Key="Brush.NotesFixText" Color="#9BDC92"/>
+    <SolidColorBrush x:Key="Brush.NotesFixSurface" Color="#1E3A1C"/>
+    <SolidColorBrush x:Key="Brush.NotesSide" Color="#1C1C1C"/>
+    <SolidColorBrush x:Key="Brush.NotesCard" Color="#262626"/>
+    <SolidColorBrush x:Key="Brush.NotesStage" Color="#161616"/>
+    <SolidColorBrush x:Key="Brush.NotesCode" Color="#333333"/>
+    <SolidColorBrush x:Key="Brush.NotesCheck" Color="#FFFFFF"/>
 </ResourceDictionary>

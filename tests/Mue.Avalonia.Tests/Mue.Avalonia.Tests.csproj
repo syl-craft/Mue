@@ -6,6 +6,8 @@
     <OutputType>Exe</OutputType>
   </PropertyGroup>
   <ItemGroup>
+    <None Include="../Fixtures/*" Link="Fixtures/%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" />
+    <Compile Include="../Shared/ReleaseNotesWindowTests.cs" Link="Shared/ReleaseNotesWindowTests.cs" />
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageReference Include="Avalonia.Headless.XUnit" Version="[12.2.2]" />
     <PackageReference Include="Avalonia.Skia" Version="[12.2.2]" />

@@ -34,6 +34,7 @@ public sealed class UpdateService : INotifyPropertyChanged, IDisposable
 {
     private readonly IUpdateBackend _backend;
     private readonly UpdateServiceOptions _options;
+    private IReadOnlyList<UpdateVersionNotes> _notesHistory = [];
     private readonly CancellationTokenSource _lifetime = new();
     private CancellationTokenSource? _download;
     private CancellationTokenSource? _search;
@@ -141,6 +142,8 @@ public sealed class UpdateService : INotifyPropertyChanged, IDisposable
             search.Token.ThrowIfCancellationRequested();
             Release = release;
             ParsedNotes = UpdateNotes.Parse(Release?.Notes ?? "");
+            _notesHistory = (await GetHistoryAsync(Release?.Version ?? CurrentVersion, null, [], search.Token)).Versions;
+            search.Token.ThrowIfCancellationRequested();
             _checked = true;
             State = Release is null ? UpdateState.Idle : UpdateState.Available;
         }
@@ -205,7 +208,7 @@ public sealed class UpdateService : INotifyPropertyChanged, IDisposable
             throw new InvalidOperationException("Update is not ready");
         try
         {
-            SaveInstallation(new(CurrentVersion, Release.Version, _options.Time.GetUtcNow(), Release.Notes));
+            SaveInstallation(new(CurrentVersion, Release.Version, _options.Time.GetUtcNow(), Release.Notes) { History = _notesHistory });
             _options.PendingStore.ExpectedVersion = Release.Version;
             applyRelease(Release);
             State = UpdateState.Installing;
@@ -275,7 +278,25 @@ public sealed class UpdateService : INotifyPropertyChanged, IDisposable
             Duration = matches && receipt!.StartedAt > DateTimeOffset.MinValue && receipt.StartedAt <= now
                 ? now - receipt.StartedAt : null,
             Notes = matches ? receipt!.Notes ?? "" : "",
+            History = matches ? receipt!.History ?? [] : [],
         };
+    }
+    public Task<UpdateHistory> GetHistoryAsync(UpdateLaunchOutcome outcome, IUpdateNotesSource? source = null, CancellationToken token = default) =>
+        GetHistoryAsync(outcome.CurrentVersion, outcome.PreviousVersion,
+            outcome.History.Concat(string.IsNullOrWhiteSpace(outcome.Notes) ? [] : new[] { new UpdateVersionNotes(outcome.CurrentVersion, outcome.Notes) }), token, source);
+
+    private async Task<UpdateHistory> GetHistoryAsync(string installed, string? previous, IEnumerable<UpdateVersionNotes> saved, CancellationToken token, IUpdateNotesSource? source = null)
+    {
+        var versions = saved.ToList();
+        try
+        {
+            using var timeout = CancellationTokenSource.CreateLinkedTokenSource(token); timeout.CancelAfter(TimeSpan.FromSeconds(15));
+            var provider = source ?? _options.NotesSource ?? _backend as IUpdateNotesSource;
+            if (provider != null) versions.InsertRange(0, await provider.GetNotesAsync(timeout.Token).WaitAsync(timeout.Token).ConfigureAwait(false));
+        }
+        catch (Exception ex) when (ex is not OutOfMemoryException) { _options.Log.Warn(ex, "Cannot read release history"); }
+        if (Release is { } release && !string.IsNullOrWhiteSpace(release.Notes)) versions.Insert(0, new(release.Version, release.Notes));
+        return new(versions, installed, previous);
     }
     public void StartPolling() => _polling ??= PollAsync();
     private async Task PollAsync()

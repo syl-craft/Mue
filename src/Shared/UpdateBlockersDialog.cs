@@ -487,11 +487,15 @@ public partial class UpdateBlockersDialog : Window
 
     internal Action? AllNotes { get; set; }
 
-    internal void ShowSuccess(UpdateLaunchOutcome outcome)
+    internal Task NotesReady => _view.NotesReady;
+
+    internal void ShowSuccess(UpdateLaunchOutcome outcome, UpdateHistory? history = null, UpdateMediaCache? cache = null)
     {
         _success = outcome;
         _currentVersion = outcome.PreviousVersion ?? "";
         _targetVersion = outcome.CurrentVersion;
+        Height = 700;
+        _view.SetHistory(this, history ?? new UpdateHistory(outcome.History.Concat(new[] { new UpdateVersionNotes(outcome.CurrentVersion, outcome.Notes) }), outcome.CurrentVersion, outcome.PreviousVersion), cache ?? new UpdateMediaCache());
         UpdateLabels();
     }
 
