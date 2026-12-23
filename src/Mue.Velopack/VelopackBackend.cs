@@ -21,7 +21,7 @@ public sealed record VelopackBackendOptions(string GitHubUrl)
     public bool LatestReleaseOnly { get; init; }
 }
 
-public sealed class VelopackBackend : IUpdateBackend
+public sealed class VelopackBackend : IUpdateBackend, IUpdateRollbackLog
 {
     // Absent quand l'appli n'a pas appelé VelopackApp.Run et qu'aucun locator n'est fourni (tests de l'appli complète) :
     // le backend se dit alors non installé, et UpdateService ne cherche, ne télécharge ni n'applique rien.
@@ -43,6 +43,8 @@ public sealed class VelopackBackend : IUpdateBackend
         _manager = manager;
         _options = options;
     }
+    public Task<string?> ReadTailAsync(CancellationToken token = default) => VelopackRollbackLog.ReadTailAsync(
+        _manager?.AppId, token);
     public UpdateShutdownBehavior ShutdownBehavior => _options.ShutdownBehavior;
     public bool IsInstalled => _manager?.IsInstalled ?? false;
     public string CurrentVersion => _manager?.CurrentVersion?.ToString() ?? _options.FallbackVersion;

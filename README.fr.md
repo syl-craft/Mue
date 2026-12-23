@@ -34,6 +34,8 @@
 
 ## Fonctionnalités
 
+La 0.8.0 ajoute un [parcours d’installation animé](docs/guide.fr.md#fenêtre-animée-dinstallation-080), identique en WPF et Avalonia, avec confirmation au redémarrage et diagnostic de retour arrière.
+
 | Fonctionnalité | |
 |---|---|
 | 🔎 **Recherche planifiée** | Première recherche 20 s après le démarrage, puis au plus toutes les 6 h ; annulée à l'arrêt |
@@ -136,3 +138,5 @@ Tant que Mue n'est pas sur nuget.org, ajoutez d'abord le flux local : voir [Publ
 ## Licence
 
 MIT, voir [LICENSE](LICENSE).
+
+Pour traiter les installations échouées au démarrage : `await Mue.Wpf.UpdatesDialog.HandleLaunchAsync(service, host, mainWindow)` (ou Avalonia), après ouverture de la fenêtre principale. Appeler `UpdatePaths.LeaveInstallDirectory()` avant de lancer des enfants. Voir le [guide](docs/guide.fr.md#démarrage-dossiers-courants-et-retour-arrière-080).

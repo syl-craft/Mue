@@ -115,7 +115,7 @@ public sealed class CaptureTests
             resultHost.Blockers = resultBlockers.Where(blocker => results[blocker.Pid] is UpdateBlockerCloseResult.StillRunning or UpdateBlockerCloseResult.AccessDenied).ToArray();
             await resultDialog.CloseSelectedAsync();
             Capture(resultDialog, "CloseResults", dark, width, height);
-            var resultPanel = Fixtures.Control<StackPanel>(resultDialog, "CloseResults");
+            var resultPanel = Fixtures.Control<StackPanel>(resultDialog, "Processes");
             foreach (var row in resultPanel.Children.OfType<TextBlock>())
             {
                 row.BringIntoView();

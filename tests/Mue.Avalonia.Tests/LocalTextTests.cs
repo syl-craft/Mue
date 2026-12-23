@@ -1,3 +1,4 @@
+using Avalonia.VisualTree;
 using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
@@ -54,13 +55,14 @@ public sealed class LocalTextTests
                 Assert.Equal(hostTranslations ? texts.T("Update_ScanIncomplete") : french
                     ? "Détection incomplète : certains processus n'ont pas pu être identifiés."
                     : "Detection incomplete: some processes could not be identified.", detection.Text);
-                var displayed = Fixtures.Control<StackPanel>(dialog, "CloseResults");
+                var displayed = Fixtures.Control<StackPanel>(dialog, "Processes");
                 Assert.True(displayed.IsVisible);
-                Assert.Equal(Results.Length, displayed.Children.Count);
+                Assert.Equal(Results.Length, dialog.DisplayedBlockers.Count);
                 for (var index = 0; index < Results.Length; index++)
                 {
                     var expected = hostTranslations ? texts.T(Results[index].Key) : french ? Results[index].French : Results[index].English;
-                    Assert.Equal($"{blockers[index].Label} : {expected}", Assert.IsType<TextBlock>(displayed.Children[index]).Text);
+                    Assert.Contains(expected, blockers[index].StatusText);
+                    Assert.Contains(displayed.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == UpdateInstallationPresentation.RowMeta(blockers[index]));
                 }
             }
         }

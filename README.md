@@ -34,6 +34,8 @@
 
 ## Features
 
+0.8.0 adds a shared [animated installation flow](https://github.com/syl-craft/Mue/blob/main/docs/guide.md#animated-installation-window-080) for WPF and Avalonia, with restart confirmation and rollback diagnosis.
+
 | Feature | |
 |---|---|
 | 🔎 **Scheduled search** | First check 20 s after start, then every 6 h at most, or only at startup (`AutomaticCheck.AtStartup`); cancelled on shutdown |
@@ -136,3 +138,5 @@ Until Mue is on nuget.org, add the local feed first: see [Local publishing](http
 ## License
 
 MIT, see [LICENSE](https://github.com/syl-craft/Mue/blob/main/LICENSE).
+
+For startup recovery, call `await Mue.Wpf.UpdatesDialog.HandleLaunchAsync(service, host, mainWindow)` (or Avalonia) after the main window opens. Call `UpdatePaths.LeaveInstallDirectory()` before launching children. See the [integration guide](docs/guide.md#startup-and-failed-installations-080).

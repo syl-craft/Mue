@@ -415,3 +415,78 @@ machine outside a sandbox with `--filter "Category=RealMachine"`. They are not d
 The native Mac tests carry `RealMachine` and `MacNative`; they are skipped outside macOS 15+.
 On a Mac, run them with `dotnet test tests/Mue.Tests/Mue.Tests.csproj -m:4 --filter "Category=MacNative"`.
 HTTP tests use simulated responses, without network access.
+
+
+### Startup and failed installations (0.8.0)
+
+Call `Mue.UpdatePaths.LeaveInstallDirectory()` early, before starting child processes. If the current directory
+is the application's content directory (or a child), it switches to the user profile. Use absolute resource paths
+based on `AppContext.BaseDirectory`. Existing child processes keep their current directories.
+
+After the main window is visible, replace the standalone `VerifyLaunch()` call with:
+
+```csharp
+await Mue.Wpf.UpdatesDialog.HandleLaunchAsync(service, dialogHost, mainWindow);
+// Avalonia: await Mue.Avalonia.UpdatesDialog.HandleLaunchAsync(service, dialogHost, mainWindow);
+```
+
+Keep a `FileUpdatePendingStore` in the user profile. An ordinary launch shows nothing; a successful update shows
+the optional confirmation described below. A rollback
+shows the expected version, estimated cause, programs to close, **Retry installation** and **Later**. Retry uses
+the normal flow: check the currently offered release, download, host check, consent, final blocker scan and preparation.
+For custom UI use `await service.GetRollbackDiagnosisAsync(dialogHost)` (`Launch`, `Cause`, `Scan`, `ScanFailed`),
+including after `VerifyLaunch()`. It never prepares or exits the host. Log reading runs in the background with a
+one-second wait limit; the scan has a three-second wait limit. Failures still produce a generic diagnosis.
+`IUpdateRollbackLog` is optional; the core does not reference Velopack. The Windows backend reads at most 64 KiB
+from `%LOCALAPPDATA%\velopack\velopack_<AppId>.log`, using the package ID. Causes are hints from the latest attempt
+in the log tail, not proof that currently listed programs caused that attempt.
+
+Windows now reads current directories through the PEB (x64, and WOW64 children from an x64 host), verifying process
+start time on the same handle. Inaccessible/elevated/protected processes are skipped. A 32-bit or ARM64 host skips
+this additional detection. `UpdateBlockerReason` combines image, open file and working directory reasons. Working
+directory blockers must be closed explicitly because the installer does not detect them. For terminals, close the
+terminal window. Both dialogs show animated closing/checking and closed/failed states (`UpdateBlocker.State`).
+A selected group that respawns is closed for up to three further generations; afterwards the dialog identifies
+the parent to close or suggests trying later. The parent is never closed automatically. Detection occurs at scan time;
+a later respawn remains possible and the final scan rejects it if already present.
+
+macOS keeps its existing native detection. Current directory detection and automatic Velopack log paths are not
+implemented there; rollback UI and states work with a generic explanation, or with a custom backend log provider.
+
+### Animated installation window (0.8.0)
+
+WPF and Avalonia share the layout and presentation decisions: a 184 px ring, blocker groups and reasons,
+per-process states, steps, success and rollback diagnosis. The default window is 720 × 660 with a scrollable list.
+
+```csharp
+var dialogOptions = new Mue.Wpf.UpdatesDialogOptions
+{
+    ApplicationIcon = applicationImage, // WPF: ImageSource; Avalonia: IImage
+    ShowSuccessWindow = true,
+};
+var dialog = new Mue.Wpf.UpdatesDialog(service, dialogHost, dialogOptions);
+await Mue.Wpf.UpdatesDialog.HandleLaunchAsync(service, dialogHost, mainWindow, dialogOptions);
+// Same API with Mue.Avalonia.UpdatesDialog / UpdatesDialogOptions.
+```
+
+The host owns the image; a missing image uses a neutral glyph. Hosts constructing `UpdateBlockersDialog` directly
+can set `ApplicationIcon`, `CurrentVersion` and `TargetVersion`. `UpdateTexts.AppName` supplies the application name.
+Pass the same options to `HandleLaunchAsync` with `ShowSuccessWindow = false` to suppress only success UI.
+
+After a verified restart, the window shows elapsed time since `Apply` and bullet points from the downloaded notes.
+The supplied pending stores implement optional `IUpdateInstallationStore`; `FileUpdatePendingStore` uses an adjacent
+`.installation.json`. Old text markers and existing custom stores remain valid and unavailable metadata is omitted.
+`UpdateService.LastLaunch` supports hosts that already called `VerifyLaunch`, whose one-time consumption contract
+is unchanged. Existing constructors and the `ShowBlockers` result contract are preserved; a custom display hook
+remains responsible for its own installation presentation.
+
+The backend supplies no copy percentage or events after the host exits. Steps follow real events and success is
+confirmed after restarting. Native animations follow Windows and macOS reduced-motion settings. Keyboard access,
+named icon buttons, translated accessible row states and polite live regions are provided.
+
+New host-overridable `UpdateStyleKeys` brushes: `Brush.Success`, `Brush.Warning`, `Brush.WarningSurface`,
+`Brush.GroupRelay`, `Brush.GroupDirectory`, `Brush.GroupFiles`, `Brush.ProgressTrack`, `Brush.Footer`,
+`Brush.ActionForeground`, `Brush.DangerForeground`. Defaults follow LIGHT/DARK with contrast adjustments for AA.
+Call `MueStyles.AddMissingDefaults` to fill new missing keys in an existing host palette.
+
+See [the palette, compatibility details and visual checks](installation-ui.md) (French).

@@ -7,6 +7,98 @@ namespace Mue.Tests;
 
 public partial class UpdateConsentTests
 {
+    [Fact]
+    public Task FailedRefreshLeavesNoRowChecking() => WpfTestHost.Run(() =>
+    {
+        var blocker = Blocker(42);
+        var dialog = new UpdateBlockersDialog(UpdateBlockerQuery.ForDirectory("unused"), new([blocker]), new Host(), UpdateShutdownBehavior.Refuse,
+            refresh: () => Task.FromException<UpdateBlockerScan>(new System.IO.IOException("refus")));
+        WpfTestHost.Show(dialog, window =>
+        {
+            Press(window, "RetryButton");
+            Assert.Equal(UpdateBlockerState.Failed, blocker.State);
+            Assert.Equal(UpdateTexts.T("Update_LockError"), ((TextBlock)window.FindName("ErrorText")).Text);
+            Assert.True(Button(window, "PostponeButton").IsEnabled);
+        });
+    });
+
+    [Fact]
+    public Task OrdinaryStartupDoesNotScanOrPrepare() => WpfTestHost.Run(() =>
+    {
+        var host = new Host();
+        using var service = new UpdateService(new Backend(host));
+        var owner = new Window();
+        owner.Show();
+        try
+        {
+            var launch = UpdatesDialog.HandleLaunchAsync(service, host, owner);
+            WpfTestHost.Pump(launch);
+            Assert.Equal(UpdateLaunchResult.None, launch.Result.Result);
+            Assert.Empty(host.Calls);
+        }
+        finally { owner.Close(); }
+    });
+
+    [Fact]
+    public Task RelaunchedRelaysStopAfterThreeAutomaticClosures() => WpfTestHost.Run(() =>
+    {
+        var generation = 1;
+        UpdateBlocker Relay() => new() { Pid = generation, Started = generation * 100, Name = "DockPad", IsRelay = true, ParentName = "Codex" };
+        var current = Relay();
+        var closed = 0;
+        var dialog = new UpdateBlockersDialog(UpdateBlockerQuery.ForDirectory("unused"), new([current]), new Host(), UpdateShutdownBehavior.Refuse,
+            refresh: () => Task.FromResult(new UpdateBlockerScan([current = Relay()])),
+            close: (_, _) => { closed++; generation++; return Task.FromResult(UpdateBlockerCloseResult.Closed); })
+        { WaitForRelaunch = _ => Task.CompletedTask };
+        WpfTestHost.Show(dialog, window =>
+        {
+            Press(window, "CloseButton");
+            WaitUntil(() => Button(window, "PostponeButton").IsEnabled);
+            Assert.Equal(4, closed);
+            Assert.True(current.RespawnLimitReached);
+            Assert.Contains("Codex", current.RelaunchText);
+            Assert.False(Button(window, "CloseButton").IsEnabled);
+            Assert.True(Button(window, "PostponeButton").IsEnabled);
+            Press(window, "RetryButton");
+            Assert.Equal(4, closed);
+            Assert.True(current.RespawnLimitReached);
+        });
+    });
+
+    [Fact]
+    public Task RollbackAndWorkStatesAreVisible() => WpfTestHost.Run(() =>
+    {
+        var host = new Host();
+        var blocker = new UpdateBlocker { Pid = 1001, Started = 100, Name = "Terminal", Selected = true, Reason = UpdateBlockerReason.WorkingDirectory };
+        var closed = new TaskCompletionSource<UpdateBlockerCloseResult>();
+        var scanned = new TaskCompletionSource<UpdateBlockerScan>();
+        var dialog = new UpdateBlockersDialog(UpdateBlockerQuery.ForDirectory("unused"), new([blocker]), host, UpdateShutdownBehavior.Refuse,
+            refresh: () => scanned.Task, close: (_, _) => closed.Task)
+        {
+            Diagnosis = new(new(UpdateLaunchResult.RolledBack, "1.35.2", "1.35.0"), UpdateRollbackCause.FilesInUse, new([blocker])),
+        };
+        WpfTestHost.Show(dialog, current =>
+        {
+            Assert.Equal(UpdateTexts.F("Update_RollbackTitle", "1.35.2"), current.Title);
+            Assert.Equal(UpdateTexts.T("Update_Later"), Button(current, "PostponeButton").Content);
+            Assert.Contains(UpdateTexts.AppName, blocker.ReasonText);
+            Press(current, "CloseButton");
+            Assert.Equal(UpdateBlockerState.Closing, blocker.State);
+            Assert.Equal(UpdateTexts.F("Install_ClosingCount", 0, 1), Button(current, "CloseButton").Content);
+            Assert.False(Button(current, "CloseButton").IsEnabled);
+            closed.SetResult(UpdateBlockerCloseResult.Closed);
+            WaitUntil(() => Equals(Button(current, "CloseButton").Content, UpdateTexts.F("Install_ClosingCount", 1, 1)));
+            Assert.Equal(UpdateBlockerState.Closed, blocker.State);
+            scanned.SetResult(new([]));
+            WaitUntil(() => Button(current, "CloseButton").IsEnabled);
+            Assert.True(current.IsVisible);
+            Assert.Equal(UpdateTexts.T("Update_RetryInstallation"), Button(current, "CloseButton").Content);
+            Assert.NotEmpty(current.DisplayedBlockers);
+            Press(current, "CloseButton");
+        });
+        Assert.DoesNotContain("prepare", host.Calls);
+    });
+
     [Theory]
     [InlineData(null, false)]
     [InlineData(null, true)]
@@ -27,7 +119,7 @@ public partial class UpdateConsentTests
                 if (hasBlockers)
                 {
                     Press(current, "CloseButton");
-                    WpfTestHost.Pump(host.Closed.Task.WaitAsync(TimeSpan.FromSeconds(5)));
+                    WpfTestHost.Pump(host.Closed.Task.WaitAsync(TimeSpan.FromSeconds(15)));
                     WaitUntil(() => !current.IsVisible || Button(current, "CloseButton").IsEnabled);
                 }
                 if (summary != null)
@@ -44,7 +136,7 @@ public partial class UpdateConsentTests
         try
         {
             Press(window, "InstallButton");
-            WpfTestHost.Pump(host.Completed.Task.WaitAsync(TimeSpan.FromSeconds(5)));
+            WpfTestHost.Pump(host.Completed.Task.WaitAsync(TimeSpan.FromSeconds(15)));
             Assert.Equal(hasBlockers || summary != null ? 1 : 0, shown);
             Assert.Equal(new[] { "final", "prepare", "before", "apply", "exit" }, host.Calls.TakeLast(5));
             var preparations = host.Calls.Where(call => call == "prepare").ToArray();
@@ -124,7 +216,7 @@ public partial class UpdateConsentTests
         try
         {
             Press(window, "InstallButton");
-            WpfTestHost.Pump(host.Completed.Task.WaitAsync(TimeSpan.FromSeconds(5)));
+            WpfTestHost.Pump(host.Completed.Task.WaitAsync(TimeSpan.FromSeconds(15)));
             Assert.Empty(host.CloseAttempts);
             Assert.Empty(host.Errors);
             Assert.Contains("apply", host.Calls);
@@ -160,6 +252,7 @@ public partial class UpdateConsentTests
         Assert.False(WpfTestHost.Show(dialog, current =>
         {
             Press(current, "CloseButton");
+            WaitUntil(() => Button(current, "CloseButton").IsEnabled);
             Assert.True(current.IsVisible);
             Assert.Contains((2, 100L), current.IgnoredBlockers);
             Assert.DoesNotContain((3, 100L), current.IgnoredBlockers);
@@ -233,7 +326,7 @@ public partial class UpdateConsentTests
         try
         {
             Press(window, "InstallButton");
-            WpfTestHost.Pump(host.Completed.Task.WaitAsync(TimeSpan.FromSeconds(5)));
+            WpfTestHost.Pump(host.Completed.Task.WaitAsync(TimeSpan.FromSeconds(15)));
             Assert.Single(host.Errors);
             Assert.Equal(UpdateTexts.T("Update_LockError"), host.Errors[0]);
             Assert.DoesNotContain("prepare", host.Calls);

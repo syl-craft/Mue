@@ -205,6 +205,7 @@ public sealed class UpdateService : INotifyPropertyChanged, IDisposable
             throw new InvalidOperationException("Update is not ready");
         try
         {
+            SaveInstallation(new(CurrentVersion, Release.Version, _options.Time.GetUtcNow(), Release.Notes));
             _options.PendingStore.ExpectedVersion = Release.Version;
             applyRelease(Release);
             State = UpdateState.Installing;
@@ -213,20 +214,68 @@ public sealed class UpdateService : INotifyPropertyChanged, IDisposable
         {
             State = UpdateState.Ready;
             _options.PendingStore.ExpectedVersion = null;
+            SaveInstallation(null);
             Notify();
             throw;
         }
         Notify();
     }
+    private UpdateLaunchOutcome? _lastLaunch;
+    /// <summary>Dernier constat de cette instance, y compris si l'hôte a déjà appelé VerifyLaunch.</summary>
+    public UpdateLaunchOutcome? LastLaunch => _lastLaunch;
+    private void SaveInstallation(UpdateInstallationReceipt? receipt)
+    {
+        if (_options.PendingStore is not IUpdateInstallationStore store) return;
+        try { store.Installation = receipt; }
+        catch (Exception ex) { _options.Log.Warn(ex, "Cannot store installation presentation"); }
+    }
+    /// <summary>Diagnostic asynchrone, même si VerifyLaunch a déjà consommé le marqueur. Aucun effet de préparation.</summary>
+    public async Task<UpdateRollbackDiagnosis?> GetRollbackDiagnosisAsync(IUpdateDialogHost host, CancellationToken token = default)
+    {
+        var launch = _lastLaunch ?? VerifyLaunch();
+        if (launch.Result != UpdateLaunchResult.RolledBack) return null;
+        string? tail = null;
+        if (_backend is IUpdateRollbackLog source)
+        {
+            try { tail = await Task.Run(() => source.ReadTailAsync(token), token).WaitAsync(TimeSpan.FromSeconds(1), token); }
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
+            catch (Exception ex) { _options.Log.Warn(ex, "Cannot read installation diagnosis"); }
+        }
+        try
+        {
+            var scan = await Task.Run(() => host.Finder.Find(BlockerQuery, host.Classifier), token)
+                .WaitAsync(TimeSpan.FromSeconds(3), token);
+            return new(launch, UpdateRollbackLog.Analyze(tail), scan);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
+        catch (Exception ex)
+        {
+            _options.Log.Warn(ex, "Cannot inspect installation blockers");
+            return new(launch, UpdateRollbackLog.Analyze(tail), new([]), ScanFailed: true);
+        }
+    }
+
     public UpdateLaunchOutcome VerifyLaunch()
     {
         var expected = _options.PendingStore.ExpectedVersion;
         var current = CurrentVersion;
         if (expected == null) return new(UpdateLaunchResult.None, null, current);
+        UpdateInstallationReceipt? receipt = null;
+        try { receipt = (_options.PendingStore as IUpdateInstallationStore)?.Installation; }
+        catch (Exception ex) { _options.Log.Warn(ex, "Cannot read installation presentation"); }
         _options.PendingStore.ExpectedVersion = null;
+        SaveInstallation(null);
         var result = expected.TrimStart('v') == current.TrimStart('v')
             ? UpdateLaunchResult.Succeeded : UpdateLaunchResult.RolledBack;
-        return new(result, expected, current);
+        var matches = receipt?.TargetVersion?.TrimStart('v') == expected.TrimStart('v');
+        var now = _options.Time.GetUtcNow();
+        return _lastLaunch = new(result, expected, current)
+        {
+            PreviousVersion = matches ? receipt!.PreviousVersion : null,
+            Duration = matches && receipt!.StartedAt > DateTimeOffset.MinValue && receipt.StartedAt <= now
+                ? now - receipt.StartedAt : null,
+            Notes = matches ? receipt!.Notes ?? "" : "",
+        };
     }
     public void StartPolling() => _polling ??= PollAsync();
     private async Task PollAsync()

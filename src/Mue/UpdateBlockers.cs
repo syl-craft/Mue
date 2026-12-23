@@ -1,11 +1,43 @@
 
 namespace Mue;
 
+[Flags]
+public enum UpdateBlockerReason { None = 0, Image = 1, OpenFile = 2, WorkingDirectory = 4 }
+public enum UpdateBlockerState { Idle, Closing, Checking, Closed, Failed }
+
 public sealed class UpdateBlocker : System.ComponentModel.INotifyPropertyChanged
 {
     private bool _selected;
     private bool _isRelay;
     public event System.ComponentModel.PropertyChangedEventHandler? PropertyChanged;
+    private UpdateBlockerState _state;
+    public UpdateBlockerCloseResult? CloseResult { get; internal set; }
+    private string? _relaunchedBy;
+    private bool _respawnLimitReached;
+    public int RespawnAttempt { get; internal set; }
+    public UpdateBlockerReason Reason { get; init; } = UpdateBlockerReason.Image;
+    public UpdateBlockerState State
+    {
+        get => _state;
+        set { _state = value; Changed(nameof(State)); Changed(nameof(StatusText)); }
+    }
+    public string? RelaunchedBy
+    {
+        get => _relaunchedBy;
+        set { _relaunchedBy = value; Changed(nameof(RelaunchText)); }
+    }
+    public bool RespawnLimitReached
+    {
+        get => _respawnLimitReached;
+        set { _respawnLimitReached = value; Changed(nameof(RelaunchText)); }
+    }
+    private void Changed(string name) => PropertyChanged?.Invoke(this, new(name));
+    public string ReasonText => UpdateTexts.T(Reason.HasFlag(UpdateBlockerReason.WorkingDirectory) ? "Update_WorkingDirectoryReason" : "Update_FilesReason");
+    public string RelaunchText => RespawnLimitReached ? UpdateTexts.F("Update_RespawnLimit", RelaunchedBy)
+        : RelaunchedBy != null ? UpdateTexts.F("Update_RelaunchedBy", RelaunchedBy) : "";
+    public string StatusText => State == UpdateBlockerState.Idle ? "" : UpdateTexts.T("Update_Blocker" + State)
+        + (State is UpdateBlockerState.Closed or UpdateBlockerState.Failed && CloseResult is { } result
+            ? " · " + UpdatePresentation.CloseResultText(result) : "");
     public int Pid { get; init; }
     public string Name { get; init; } = "";
     public long Started { get; init; }
@@ -47,7 +79,7 @@ public static class UpdateBlockers
     /// </summary>
     public static bool HasUnacceptedBlockers(IReadOnlyList<UpdateBlocker> blockers, UpdateShutdownBehavior behavior,
         IReadOnlySet<(int Pid, long Started)> ignored) => blockers
-        .Where(b => behavior == UpdateShutdownBehavior.Refuse || b.Started <= 0 || !ignored.Contains((b.Pid, b.Started))).Any();
+        .Where(b => behavior == UpdateShutdownBehavior.Refuse || b.Reason.HasFlag(UpdateBlockerReason.WorkingDirectory) || b.RespawnLimitReached || b.Started <= 0 || !ignored.Contains((b.Pid, b.Started))).Any();
 
     /// <summary>
     /// État de la case « Tout sélectionner » : <c>null</c> quand une partie seulement est cochée.

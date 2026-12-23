@@ -29,7 +29,7 @@ public sealed class UpdateConsentTests
             Assert.DoesNotContain("prepare", host.Calls);
             if (hasBlockers)
             {
-                Assert.Equal(UpdateTexts.T("Update_BlockedTitle"), dialog.Title);
+                Assert.Equal(UpdateTexts.T("Install_WindowTitle"), dialog.Title);
                 Assert.Equal(UpdateTexts.F("Update_CloseCount", 1), Fixtures.Control<Button>(dialog, "CloseButton").Content);
                 await dialog.CloseSelectedAsync();
             }
