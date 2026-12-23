@@ -11,6 +11,24 @@ namespace Mue.Wpf;
 
 public partial class UpdatesDialog : Window
 {
+    /// <summary>À appeler une fois au démarrage sur le thread UI, après ouverture de la fenêtre propriétaire.</summary>
+    public static async Task<UpdateLaunchOutcome> HandleLaunchAsync(UpdateService updates, IUpdateDialogHost host, Window owner)
+    {
+        var outcome = updates.VerifyLaunch();
+        var diagnosis = await updates.GetRollbackDiagnosisAsync(host);
+        if (diagnosis == null) return outcome;
+        if (!owner.IsVisible) return diagnosis.Launch;
+        var dialog = new UpdateBlockersDialog(updates.BlockerQuery, diagnosis.Scan, host, UpdateShutdownBehavior.Refuse)
+        { Owner = owner, Diagnosis = diagnosis };
+        if (dialog.ShowDialog() != true) return diagnosis.Launch;
+        // Le parcours normal conserve la vérification de l'hôte, l'accord sur son résumé et le contrôle final.
+        var retry = new UpdatesDialog(updates, host) { Owner = owner };
+        retry.Show();
+        await updates.CheckAsync();
+        if (retry.IsVisible) await retry.InstallAsync();
+        return diagnosis.Launch;
+    }
+
     private readonly UpdateService _updates;
     private bool _preparing;
     private UpdateNotes? _renderedNotes;
@@ -190,7 +208,8 @@ public partial class UpdatesDialog : Window
         if (!e.Cancel) _updates.CancelDownload();
         base.OnClosing(e);
     }
-    private async void Install_Click(object sender, RoutedEventArgs e)
+    private async void Install_Click(object sender, RoutedEventArgs e) => await InstallAsync();
+    internal async Task InstallAsync()
     {
         var downloadedBefore = _updates.State == UpdateState.Ready;
         if (_preparing || !await _updates.DownloadAsync()) return;

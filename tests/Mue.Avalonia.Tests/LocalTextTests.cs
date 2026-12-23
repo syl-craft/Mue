@@ -1,3 +1,4 @@
+using Avalonia.VisualTree;
 using System.Globalization;
 using Avalonia.Controls;
 using Avalonia.Headless.XUnit;
@@ -60,7 +61,8 @@ public sealed class LocalTextTests
                 for (var index = 0; index < Results.Length; index++)
                 {
                     var expected = hostTranslations ? texts.T(Results[index].Key) : french ? Results[index].French : Results[index].English;
-                    Assert.Equal($"{blockers[index].Label} : {expected}", Assert.IsType<TextBlock>(displayed.Children[index]).Text);
+                    Assert.Contains(expected, blockers[index].StatusText);
+                    Assert.Contains(displayed.Children[index].GetVisualDescendants().OfType<TextBlock>(), text => text.Text == blockers[index].StatusText);
                 }
             }
         }

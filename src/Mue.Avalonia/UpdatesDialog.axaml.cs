@@ -13,6 +13,24 @@ namespace Mue.Avalonia;
 
 public partial class UpdatesDialog : Window
 {
+    /// <summary>À appeler une fois au démarrage sur le thread UI, après ouverture de la fenêtre propriétaire.</summary>
+    public static async Task<UpdateLaunchOutcome> HandleLaunchAsync(UpdateService updates, IUpdateDialogHost host, Window owner)
+    {
+        var outcome = updates.VerifyLaunch();
+        var diagnosis = await updates.GetRollbackDiagnosisAsync(host);
+        if (diagnosis == null) return outcome;
+        if (!owner.IsVisible) return diagnosis.Launch;
+        var dialog = new UpdateBlockersDialog(updates.BlockerQuery, diagnosis.Scan, host, UpdateShutdownBehavior.Refuse)
+        { Diagnosis = diagnosis };
+        if (await dialog.ShowDialog<bool?>(owner) != true) return diagnosis.Launch;
+        // Le parcours normal conserve la vérification de l'hôte, l'accord sur son résumé et le contrôle final.
+        var retry = new UpdatesDialog(updates, host);
+        retry.Show(owner);
+        await updates.CheckAsync();
+        if (retry.IsVisible) await retry.InstallAsync();
+        return diagnosis.Launch;
+    }
+
     private readonly UpdateService _updates;
     private readonly IUpdateDialogHost _host;
     private readonly Func<UpdateBlockersDialog, Task<bool?>> _showBlockers;

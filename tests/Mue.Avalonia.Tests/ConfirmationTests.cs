@@ -8,6 +8,88 @@ namespace Mue.Avalonia.Tests;
 public sealed class ConfirmationTests
 {
     [AvaloniaFact]
+    public async Task OrdinaryStartupDoesNotScanOrPrepare()
+    {
+        var host = new TestHost();
+        using var service = new UpdateService(Fixtures.Backend());
+        var owner = new Window();
+        owner.Show();
+        try
+        {
+            var launch = await UpdatesDialog.HandleLaunchAsync(service, host, owner);
+            Assert.Equal(UpdateLaunchResult.None, launch.Result);
+            Assert.Empty(host.Calls);
+        }
+        finally { owner.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task RelaunchedRelaysStopAfterThreeAutomaticClosures()
+    {
+        var generation = 1;
+        UpdateBlocker Relay() => new() { Pid = generation, Started = generation * 100, Name = "DockPad", IsRelay = true, ParentName = "Codex" };
+        var current = Relay();
+        var closed = 0;
+        var dialog = new UpdateBlockersDialog(UpdateBlockerQuery.ForDirectory("unused"), new([current]), new TestHost(), UpdateShutdownBehavior.Refuse,
+            refresh: () => Task.FromResult(new UpdateBlockerScan([current = Relay()])),
+            close: (_, _) => { closed++; generation++; return Task.FromResult(UpdateBlockerCloseResult.Closed); })
+        { WaitForRelaunch = _ => Task.CompletedTask };
+        dialog.Show();
+        try
+        {
+            await dialog.CloseSelectedAsync();
+            Assert.Equal(4, closed);
+            Assert.True(current.RespawnLimitReached);
+            Assert.Contains("Codex", current.RelaunchText);
+            Assert.False(Fixtures.Control<Button>(dialog, "CloseButton").IsEnabled);
+            Assert.True(Fixtures.Control<Button>(dialog, "PostponeButton").IsEnabled);
+            await dialog.RetryAsync();
+            Assert.Equal(4, closed);
+            Assert.True(current.RespawnLimitReached);
+        }
+        finally { dialog.Close(); }
+    }
+
+    [AvaloniaFact]
+    public async Task RollbackAndWorkStatesAreVisible()
+    {
+        var host = new TestHost();
+        var blocker = new UpdateBlocker { Pid = 1001, Started = 100, Name = "Terminal", Selected = true, Reason = UpdateBlockerReason.WorkingDirectory };
+        var closed = new TaskCompletionSource<UpdateBlockerCloseResult>();
+        var scanned = new TaskCompletionSource<UpdateBlockerScan>();
+        var scanning = new TaskCompletionSource();
+        var dialog = new UpdateBlockersDialog(UpdateBlockerQuery.ForDirectory("unused"), new([blocker]), host, UpdateShutdownBehavior.Refuse,
+            refresh: () => { scanning.SetResult(); return scanned.Task; }, close: (_, _) => closed.Task)
+        {
+            Diagnosis = new(new(UpdateLaunchResult.RolledBack, "1.35.2", "1.35.0"), UpdateRollbackCause.FilesInUse, new([blocker])),
+        };
+        dialog.Show();
+        try
+        {
+            Assert.Equal(UpdateTexts.F("Update_RollbackTitle", "1.35.2"), dialog.Title);
+            Assert.Equal(UpdateTexts.T("Update_Later"), Fixtures.Control<Button>(dialog, "PostponeButton").Content);
+            Assert.Contains(UpdateTexts.AppName, blocker.ReasonText);
+            var work = dialog.CloseSelectedAsync();
+            Assert.Equal(UpdateBlockerState.Closing, blocker.State);
+            Assert.Equal(UpdateTexts.T("Update_BlockerClosing"), Fixtures.Control<Button>(dialog, "CloseButton").Content);
+            Assert.False(Fixtures.Control<Button>(dialog, "CloseButton").IsEnabled);
+            closed.SetResult(UpdateBlockerCloseResult.Closed);
+            await scanning.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            Assert.Equal(UpdateTexts.T("Update_BlockerChecking"), Fixtures.Control<Button>(dialog, "CloseButton").Content);
+            Assert.Equal(UpdateBlockerState.Closed, blocker.State);
+            scanned.SetResult(new([]));
+            await work;
+            Assert.True(dialog.IsVisible);
+            Assert.Equal(UpdateTexts.T("Update_RetryInstallation"), Fixtures.Control<Button>(dialog, "CloseButton").Content);
+            Assert.NotEmpty(Fixtures.Control<StackPanel>(dialog, "CloseResults").Children);
+            await dialog.CloseSelectedAsync();
+            Assert.True(dialog.Accepted);
+            Assert.DoesNotContain("prepare", host.Calls);
+        }
+        finally { dialog.Close(); }
+    }
+
+    [AvaloniaFact]
     public async Task SummaryIsVisibleInBothWindowsBeforeAnyPreparationAndPostponeHasNoEffect()
     {
         var backend = Fixtures.Backend();
@@ -148,10 +230,10 @@ public sealed class ConfirmationTests
             close: (blocker, force) => host.CloseAsync(blocker, force));
         dialog.Show();
         await dialog.CloseSelectedAsync();
-        Assert.Equal(windowsFinder ? new[] { "find" } : new[] { "close", "find" }, host.Calls);
+        Assert.Equal(new[] { "close", "find" }, host.Calls);
         Assert.True(Fixtures.Control<Border>(dialog, "ForceWarning").IsVisible);
         await dialog.CloseSelectedAsync();
-        Assert.Equal(windowsFinder ? new[] { "find", "force", "find" } : new[] { "close", "find", "force", "find" }, host.Calls);
+        Assert.Equal(new[] { "close", "find", "force", "find" }, host.Calls);
         dialog.Close();
     }
 
@@ -179,8 +261,9 @@ public sealed class ConfirmationTests
             await closing;
             Assert.Equal(new[] { "find" }, host.Calls.TakeLast(1));
             Assert.Equal(20, Fixtures.Control<StackPanel>(dialog, "CloseResults").Children.Count);
-            var last = Assert.IsType<TextBlock>(Fixtures.Control<StackPanel>(dialog, "CloseResults").Children.Last());
-            Assert.Equal($"{host.Blockers[19].Label} : {UpdatePresentation.CloseResultText(UpdateBlockerCloseResult.AccessDenied)}", last.Text);
+            var last = Fixtures.Control<StackPanel>(dialog, "CloseResults").Children.Last();
+            Assert.Contains(last.GetVisualDescendants().OfType<TextBlock>(), text => text.Text == host.Blockers[19].StatusText);
+            Assert.Contains(UpdatePresentation.CloseResultText(UpdateBlockerCloseResult.AccessDenied), host.Blockers[19].StatusText);
             Assert.True(Fixtures.Control<Border>(dialog, "ForceWarning").IsVisible);
             Assert.True(Fixtures.Control<Button>(dialog, "PostponeButton").IsEnabled);
         }
@@ -200,6 +283,7 @@ public sealed class ConfirmationTests
         blockers.Show();
         await blockers.RetryAsync();
         Assert.Null(blockers.Accepted);
+        Assert.Equal(UpdateBlockerState.Failed, host.Blockers[0].State);
         Assert.True(blockers.IsVisible);
         Assert.True(Fixtures.Control<TextBlock>(blockers, "ErrorText").IsVisible);
         Assert.NotEmpty(Fixtures.Control<StackPanel>(blockers, "Processes").Children);

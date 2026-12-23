@@ -10,7 +10,12 @@
             <Border BorderBrush="{DynamicResource Brush.Separator}" BorderThickness="0,1,0,0" Padding="0,6">
                 <DockPanel>
                     <TextBlock DockPanel.Dock="Right" Text="{Binding Detail}" FontSize="11" Foreground="{DynamicResource Brush.TextDetail}" Margin="12,0,0,0"/>
-                    <TextBlock Text="{Binding DisplayName}" FontSize="12" TextWrapping="Wrap"/>
+                    <StackPanel>
+                        <TextBlock Text="{Binding DisplayName}" FontSize="12" TextWrapping="Wrap"/>
+                        <TextBlock Text="{Binding ReasonText}" FontSize="12" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                        <TextBlock Text="{Binding RelaunchText}" FontSize="12" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                        <TextBlock Text="{Binding StatusText}" TextWrapping="Wrap" AutomationProperties.LiveSetting="Polite"/>
+                    </StackPanel>
                 </DockPanel>
             </Border>
         </DataTemplate>
@@ -56,6 +61,7 @@
             <Grid.RowDefinitions><RowDefinition Height="*"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
               <StackPanel>
+                <ItemsControl x:Name="WorkResults" ItemTemplate="{StaticResource BlockerProcessTemplate}"/>
                 <Border x:Name="RemainingCard" Background="{DynamicResource Brush.SurfaceCard}" BorderBrush="{DynamicResource Brush.Border}" BorderThickness="1" CornerRadius="6" Padding="14,6" Margin="0,0,0,10" Visibility="Collapsed">
                     <ItemsControl x:Name="RemainingProcesses" ItemTemplate="{StaticResource BlockerProcessTemplate}"/>
                 </Border>

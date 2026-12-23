@@ -116,7 +116,7 @@ acceptées pour le contrôle final. `UpdatePresentation.CloseResultText` traduit
 de `CloseAsync`.
 
 `Apply` écrit la version attendue avant de lancer le backend et la retire si celui-ci lève.
-Au démarrage résident, appeler `service.VerifyLaunch()` une fois : `None`, `Succeeded` ou
+Pour une vérification sans interface au démarrage résident, appeler `service.VerifyLaunch()` une fois : `None`, `Succeeded` ou
 `RolledBack`, avec versions attendue et courante. Le marqueur est consommé. Seule l'égalité
 textuelle, sans préfixe `v`, est examinée. Le stockage par défaut est en mémoire ; utiliser
 `FileUpdatePendingStore` dans le profil pour traverser les redémarrages.
@@ -137,6 +137,65 @@ Cette option vaut `false` par défaut, notamment pour DockPad.
 UpdatesDialog n'a pas de constructeur sans paramètre : la fabrique appartient à l'hôte.
 L'extension XAML `{mue:T Clé}` crée une liaison OneWay vers un indexeur singleton, actualisé sur
 LanguageChanged. L'hôte reste responsable du thread d'interface pour les changements de langue.
+
+
+### Démarrage, dossiers courants et retour arrière (0.8.0)
+
+Recommandé, très tôt au démarrage, **avant tout lancement de processus enfant** :
+
+```csharp
+Mue.UpdatePaths.LeaveInstallDirectory();
+```
+
+Cette méthode passe du dossier de contenu de l'application (ou d'un sous-dossier) au profil utilisateur.
+Elle retourne `true` si le dossier a changé, `false` s'il était déjà ailleurs ou si le changement est impossible.
+Elle ne change pas les dossiers courants des enfants déjà lancés. L'hôte doit employer des chemins absolus pour
+ses ressources, par exemple `AppContext.BaseDirectory`, et peut fournir explicitement la racine à quitter.
+
+Après ouverture de la fenêtre principale de DockPad, sur le thread WPF, **remplacer** l'appel isolé à `VerifyLaunch()` par :
+
+```csharp
+await Mue.Wpf.UpdatesDialog.HandleLaunchAsync(service, dialogHost, mainWindow);
+```
+
+Pour PicaLite/AlterVNC, même appel avec `Mue.Avalonia.UpdatesDialog`. Un seul appel suffit ; conserver
+`FileUpdatePendingStore` dans le profil pour retrouver la version attendue après redémarrage.
+Sans retour arrière, aucune fenêtre, aucun accès au journal ni scan. Après `RolledBack`, la fenêtre indique
+la version visée, la cause estimée et les programmes à fermer, puis propose **Réessayer l'installation** / **Plus tard**.
+Réessayer ouvre le parcours normal : recherche de la version actuellement proposée par la source, téléchargement
+(éventuellement depuis le cache Velopack), vérification de l'hôte, accord sur son résumé, contrôle final, préparation
+et installation. Ce choix n'applique jamais un paquet arbitraire extrait du journal.
+
+Pour une présentation propre à l'hôte : `await service.GetRollbackDiagnosisAsync(dialogHost)` fournit
+`Launch`, `Cause` (`FilesInUse`, `InstallerError`, `Unknown`), `Scan` et `ScanFailed`. Il reste utilisable après
+`VerifyLaunch()`, qui conserve son contrat de consommation unique du marqueur. Le diagnostic n'exécute aucune préparation.
+Lecture en arrière-plan, 64 Kio maximum, attente du journal limitée à une seconde et du scan à trois secondes ;
+un journal absent, verrouillé, illisible ou un scan défaillant laisse l'explication générique visible. Le backend
+implémente facultativement `IUpdateRollbackLog` ; le cœur ne référence jamais Velopack.
+Sous Windows, le chemin est `%LOCALAPPDATA%\velopack\velopack_<AppId>.log` (identifiant du paquet, pas `UpdateTexts.AppName`).
+La cause est une indication issue de la dernière tentative présente dans la fin du journal, pas une preuve
+que les programmes encore présents sont ceux qui ont bloqué cette tentative.
+
+Le scan Windows ajoute la raison `WorkingDirectory` lorsqu'un processus retient le dossier d'installation ou
+un sous-dossier. Lecture du PEB x64, ou du PEB WOW64 d'un enfant 32 bits, avec vérification de l'heure de démarrage
+sur le même handle ; erreurs d'accès ignorées. Les images et fichiers ouverts restent détectés ; les raisons sont combinables.
+L'enrichissement x64 lit également les lignes de commande et les parents nativement, sans interrogation WMI globale.
+Les processus élevés/protégés peuvent être illisibles. Depuis un hôte 32 bits ou ARM64, cette lecture est ignorée proprement.
+Les dossiers courants ne peuvent pas être ignorés pour les confier à Velopack : il ne les voit pas. Pour un terminal,
+l'utilisateur est invité à **fermer sa fenêtre**. La fermeture douce peut rester sans effet pour une console sans
+fenêtre principale ; l'utilisateur la ferme ou accepte ensuite l'arrêt forcé proposé par le parcours existant.
+
+Après fermeture de relais, la vérification attend 2,5 secondes pour laisser leurs superviseurs réagir.
+Les deux fenêtres montrent la fermeture et la vérification en cours, puis **Fermé ✓** ou **Échec de la fermeture**.
+`UpdateBlocker.State` (`Idle`, `Closing`, `Checking`, `Closed`, `Failed`) prépare l'animation future sans l'imposer.
+Lorsqu'un groupe fermé réapparaît avec de nouvelles identités, la fenêtre annonce **Relancé par <parent>** et
+reprend la fermeture autorisée jusqu'à trois fois. Ensuite elle demande de fermer le parent ou de revenir plus tard.
+Elle ne ferme jamais le parent automatiquement. L'observation porte sur les scans ; une relance plus tardive reste
+possible et sera refusée par le contrôle final si elle est déjà présente à cet instant.
+
+**macOS :** le parcours de retour arrière et les nouveaux états fonctionnent, mais la lecture des dossiers courants
+et le chemin automatique du journal Velopack ne sont pas fournis. Le scan natif existant reste inchangé ; sans journal
+fourni par un backend, le diagnostic explique que la cause est inconnue.
 
 ## Ligne de commande
 

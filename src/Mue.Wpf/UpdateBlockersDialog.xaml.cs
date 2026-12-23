@@ -7,6 +7,18 @@ namespace Mue.Wpf;
 
 public partial class UpdateBlockersDialog : Window
 {
+    private readonly UpdateBlockerResolution _resolution = new();
+    private readonly System.Collections.ObjectModel.ObservableCollection<UpdateBlocker> _history = [];
+    // Courte observation des superviseurs après fermeture ; injectable pour les tests de fenêtre.
+    internal Func<IReadOnlyList<UpdateBlocker>, Task> WaitForRelaunch { get; set; } = blockers =>
+        Task.Delay(blockers.Any(b => b.IsRelay) ? 2500 : 150);
+    private string _workKey = "Update_BlockerChecking";
+    private UpdateRollbackDiagnosis? _diagnosis;
+    public UpdateRollbackDiagnosis? Diagnosis
+    {
+        get => _diagnosis;
+        set { _diagnosis = value; UpdateLabels(); }
+    }
     private readonly Func<Task<UpdateBlockerScan>> _refresh;
     private readonly Func<UpdateBlocker, bool, Task<UpdateBlockerCloseResult>> _close;
     private readonly IUpdateLog _log;
@@ -16,7 +28,7 @@ public partial class UpdateBlockersDialog : Window
     private readonly HashSet<(int Pid, long Started)> _ignored = [];
     public IReadOnlySet<(int Pid, long Started)> IgnoredBlockers => _ignored;
     private bool CanIgnore => _shutdownBehavior != UpdateShutdownBehavior.Refuse;
-    private bool Confirming => _requiresConfirmation && _blockers.Count == 0;
+    private bool Confirming => (_requiresConfirmation || Diagnosis != null) && _blockers.Count == 0;
     private string ConfirmHelpKey => _shutdownBehavior == UpdateShutdownBehavior.Kill ? "Update_ConfirmHelpForced" : "Update_ConfirmHelpAskToQuit";
     private bool _working;
     private bool _incomplete;
@@ -39,6 +51,7 @@ public partial class UpdateBlockersDialog : Window
         _close = close ?? ((blocker, force) => host.Finder.CloseAsync(blocker, force));
         if (incomplete)
             foreach (var blocker in scan.Blockers.Where(b => b.Selected)) _remaining.Add((blocker.Pid, blocker.Started));
+        WorkResults.ItemsSource = _history;
         ShowBlockers(scan);
         UpdateTexts.LanguageChanged += LanguageChanged;
         Closed += (_, _) =>
@@ -52,10 +65,15 @@ public partial class UpdateBlockersDialog : Window
         if (_working) e.Cancel = true;
         base.OnClosing(e);
     }
-    private void LanguageChanged(object? sender, EventArgs e) => ShowBlockers(new(_blockers));
+    private void LanguageChanged(object? sender, EventArgs e)
+    {
+        ShowBlockers(new(_blockers));
+        WorkResults.Items.Refresh();
+    }
     private void ShowBlockers(UpdateBlockerScan scan)
     {
         var blockers = scan.Blockers;
+        _resolution.Remember(blockers);
         _scanIncomplete = scan.Incomplete;
         foreach (var blocker in _blockers) blocker.PropertyChanged -= Blocker_PropertyChanged;
         _blockers = blockers;
@@ -91,20 +109,68 @@ public partial class UpdateBlockersDialog : Window
             : CanIgnore && selectedCount == 0 ? UpdateTexts.T("Update_InstallIgnoring") : UpdateTexts.F("Update_CloseCount", selectedCount);
         CloseButton.SetResourceReference(StyleProperty, _incomplete ? "DangerButton" : "PrimaryButton");
         // Un bloqueur sans heure de démarrage ne peut pas être ignoré : voir UpdateBlockers.HasUnacceptedBlockers.
-        var canIgnoreAll = CanIgnore && !_blockers.Where(b => b.Started <= 0).Any();
+        var canIgnoreAll = CanIgnore && !_blockers.Any(b => b.Started <= 0 || b.Reason.HasFlag(UpdateBlockerReason.WorkingDirectory));
         CloseButton.IsEnabled = !_working && (Confirming || canIgnoreAll || _incomplete || selectedCount > 0);
         StateLabel.SetResourceReference(TextBlock.ForegroundProperty, _incomplete ? "Brush.Danger" : "Brush.TextLabel");
+        if (Diagnosis != null)
+        {
+            Title = Heading.Text = Diagnosis.Heading;
+            StateLabel.Text = UpdateTexts.T("Update_StateFailed").ToUpper(UpdateTexts.Formatting);
+            StateLabel.SetResourceReference(TextBlock.ForegroundProperty, "Brush.Danger");
+            HelpText.Text = Diagnosis.Explanation;
+            HelpText.Visibility = Visibility.Visible;
+            PostponeButton.Content = UpdateTexts.T("Update_Later");
+            if (Confirming) CloseButton.Content = UpdateTexts.T("Update_RetryInstallation");
+            else if (!_incomplete) CloseButton.Content = UpdateTexts.F("Update_CloseRetryCount", selectedCount);
+            ScanIncomplete.Visibility = Diagnosis.ScanFailed || _scanIncomplete ? Visibility.Visible : Visibility.Collapsed;
+        }
+        if (_blockers.Any(b => b.RespawnLimitReached)) CloseButton.IsEnabled = false;
+        if (_working) CloseButton.Content = UpdateTexts.T(_workKey);
     }
+    private async Task CloseBatchAsync(IReadOnlyList<UpdateBlocker> blockers, bool force)
+    {
+        _workKey = "Update_BlockerClosing";
+        foreach (var blocker in blockers)
+        {
+            var previous = _history.FirstOrDefault(b => b.Pid == blocker.Pid && b.Started == blocker.Started);
+            if (previous == null) _history.Add(blocker);
+            else if (!ReferenceEquals(previous, blocker)) _history[_history.IndexOf(previous)] = blocker;
+        }
+        UpdateLabels();
+        await Task.WhenAll(blockers.Select(async blocker =>
+        {
+            await _resolution.CloseAsync(blocker, force, _close);
+            _remaining.Add((blocker.Pid, blocker.Started));
+        }));
+    }
+
     private async Task RefreshAsync()
     {
-        var scan = await _refresh();
-        var blockers = scan.Blockers;
-        // Une actualisation préserve le choix pour une même identité, pas pour un PID réutilisé.
-        var choices = _blockers.ToDictionary(b => (b.Pid, b.Started), b => b.Selected);
-        foreach (var blocker in blockers)
-            if (choices.TryGetValue((blocker.Pid, blocker.Started), out var selected)) blocker.Selected = selected;
-        ShowBlockers(scan);
-        if (blockers.Count == 0 && !_requiresConfirmation) Accept();
+        while (true)
+        {
+            _workKey = "Update_BlockerChecking";
+            UpdateLabels();
+            var previous = _blockers.ToDictionary(b => (b.Pid, b.Started));
+            foreach (var blocker in _blockers.Where(b => b.State == UpdateBlockerState.Idle)) blocker.State = UpdateBlockerState.Checking;
+            var scan = await _refresh();
+            foreach (var blocker in scan.Blockers)
+                if (previous.TryGetValue((blocker.Pid, blocker.Started), out var old))
+                {
+                    blocker.Selected = old.Selected;
+                    blocker.State = _remaining.Contains((blocker.Pid, blocker.Started)) ? UpdateBlockerState.Failed : UpdateBlockerState.Idle;
+                }
+            var renewed = _resolution.Observe(scan);
+            ShowBlockers(scan);
+            if (renewed.Count == 0)
+            {
+                if (scan.Blockers.Count == 0 && !_requiresConfirmation && Diagnosis == null) Accept();
+                return;
+            }
+            await CloseBatchAsync(renewed, false);
+            _workKey = "Update_BlockerChecking";
+            UpdateLabels();
+            await WaitForRelaunch(renewed);
+        }
     }
     private void Accept()
     {
@@ -120,20 +186,23 @@ public partial class UpdateBlockersDialog : Window
         if (!CanIgnore && selected.Length == 0) return;
         _ignored.Clear();
         if (CanIgnore)
-            foreach (var blocker in _blockers.Where(b => !b.Selected && b.Started > 0 && !_remaining.Contains((b.Pid, b.Started))))
+            foreach (var blocker in _blockers.Where(b => !b.Selected && b.Started > 0 && !b.Reason.HasFlag(UpdateBlockerReason.WorkingDirectory) && !_remaining.Contains((b.Pid, b.Started))))
                 _ignored.Add((blocker.Pid, blocker.Started));
         if (selected.Length == 0)
         {
             if (!UpdateBlockers.HasUnacceptedBlockers(_blockers, _shutdownBehavior, _ignored)) Accept();
             return;
         }
+        _resolution.AuthorizeGroups(_blockers, selected);
         await RunAsync(async () =>
         {
-            // Le contrôle d'identité est refait par CloseAsync pour CHAQUE arrêt, y compris forcé.
-            await Task.WhenAll(selected.Select(item => _close(item, _incomplete)));
-            foreach (var blocker in selected) _remaining.Add((blocker.Pid, blocker.Started));
+            // Le contrôle d'identité est refait par le finder à chaque fermeture.
+            await CloseBatchAsync(selected, _incomplete);
+            _workKey = "Update_BlockerChecking";
+            UpdateLabels();
+            await WaitForRelaunch(selected);
             await RefreshAsync();
-            if (CanIgnore && _blockers.Count > 0 && !UpdateBlockers.HasUnacceptedBlockers(_blockers, _shutdownBehavior, _ignored)) Accept();
+            if (Diagnosis == null && CanIgnore && _blockers.Count > 0 && !UpdateBlockers.HasUnacceptedBlockers(_blockers, _shutdownBehavior, _ignored)) Accept();
         });
     }
     private async Task RunAsync(Func<Task> work)
@@ -141,9 +210,16 @@ public partial class UpdateBlockersDialog : Window
         if (_working) return;
         _working = true;
         RetryButton.IsEnabled = CloseButton.IsEnabled = PostponeButton.IsEnabled = Processes.IsEnabled = false;
+        _workKey = "Update_BlockerChecking";
+        UpdateLabels();
         ErrorText.Text = "";
         try { await work(); }
-        catch (Exception ex) { _log.Warn(ex, "Cannot resolve update locks"); ErrorText.Text = UpdateTexts.T("Update_LockError"); }
+        catch (Exception ex)
+        {
+            foreach (var blocker in _blockers.Where(b => b.State is UpdateBlockerState.Checking or UpdateBlockerState.Closing)) blocker.State = UpdateBlockerState.Failed;
+            _log.Warn(ex, "Cannot resolve update locks");
+            ErrorText.Text = UpdateTexts.T("Update_LockError");
+        }
         finally
         {
             _working = false;

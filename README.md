@@ -136,3 +136,5 @@ Until Mue is on nuget.org, add the local feed first: see [Local publishing](http
 ## License
 
 MIT, see [LICENSE](https://github.com/syl-craft/Mue/blob/main/LICENSE).
+
+For startup recovery, call `await Mue.Wpf.UpdatesDialog.HandleLaunchAsync(service, host, mainWindow)` (or Avalonia) after the main window opens. Call `UpdatePaths.LeaveInstallDirectory()` before launching children. See the [integration guide](docs/guide.md#startup-and-failed-installations-080).

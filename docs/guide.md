@@ -415,3 +415,39 @@ machine outside a sandbox with `--filter "Category=RealMachine"`. They are not d
 The native Mac tests carry `RealMachine` and `MacNative`; they are skipped outside macOS 15+.
 On a Mac, run them with `dotnet test tests/Mue.Tests/Mue.Tests.csproj -m:4 --filter "Category=MacNative"`.
 HTTP tests use simulated responses, without network access.
+
+
+### Startup and failed installations (0.8.0)
+
+Call `Mue.UpdatePaths.LeaveInstallDirectory()` early, before starting child processes. If the current directory
+is the application's content directory (or a child), it switches to the user profile. Use absolute resource paths
+based on `AppContext.BaseDirectory`. Existing child processes keep their current directories.
+
+After the main window is visible, replace the standalone `VerifyLaunch()` call with:
+
+```csharp
+await Mue.Wpf.UpdatesDialog.HandleLaunchAsync(service, dialogHost, mainWindow);
+// Avalonia: await Mue.Avalonia.UpdatesDialog.HandleLaunchAsync(service, dialogHost, mainWindow);
+```
+
+Keep a `FileUpdatePendingStore` in the user profile. A normal or successful launch shows nothing. A rollback
+shows the expected version, estimated cause, programs to close, **Retry installation** and **Later**. Retry uses
+the normal flow: check the currently offered release, download, host check, consent, final blocker scan and preparation.
+For custom UI use `await service.GetRollbackDiagnosisAsync(dialogHost)` (`Launch`, `Cause`, `Scan`, `ScanFailed`),
+including after `VerifyLaunch()`. It never prepares or exits the host. Log reading runs in the background with a
+one-second wait limit; the scan has a three-second wait limit. Failures still produce a generic diagnosis.
+`IUpdateRollbackLog` is optional; the core does not reference Velopack. The Windows backend reads at most 64 KiB
+from `%LOCALAPPDATA%\velopack\velopack_<AppId>.log`, using the package ID. Causes are hints from the latest attempt
+in the log tail, not proof that currently listed programs caused that attempt.
+
+Windows now reads current directories through the PEB (x64, and WOW64 children from an x64 host), verifying process
+start time on the same handle. Inaccessible/elevated/protected processes are skipped. A 32-bit or ARM64 host skips
+this additional detection. `UpdateBlockerReason` combines image, open file and working directory reasons. Working
+directory blockers must be closed explicitly because the installer does not detect them. For terminals, close the
+terminal window. Both dialogs show closing/checking and closed/failed states (`UpdateBlocker.State`), ready for future
+animation. A selected group that respawns is closed for up to three further generations; afterwards the dialog identifies
+the parent to close or suggests trying later. The parent is never closed automatically. Detection occurs at scan time;
+a later respawn remains possible and the final scan rejects it if already present.
+
+macOS keeps its existing native detection. Current directory detection and automatic Velopack log paths are not
+implemented there; rollback UI and states work with a generic explanation, or with a custom backend log provider.

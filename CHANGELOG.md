@@ -1,5 +1,13 @@
 # Historique
 
+## 0.8.0 — à paraître
+
+- Windows : détection des dossiers courants par lecture du PEB (x64 et enfants WOW64 depuis un hôte x64), en plus des images et des fichiers ouverts. Lecteur injectable `IProcessWorkingDirectoryReader`, raison `UpdateBlockerReason` combinable ; les accès refusés sont ignorés et le contrôle PID/date reste obligatoire. L'enrichissement x64 lit aussi les parents et lignes de commande nativement, sans parcours WMI global. Les bloqueurs de dossier courant ne peuvent pas être délégués à l'installeur, qui ne sait pas les détecter.
+- Fenêtres WPF et Avalonia : raison et action conseillée par processus, fermeture/vérification visibles, états `UpdateBlocker.State` et historique des résultats. Après fermeture autorisée d'un groupe, trois générations relancées sont refermées automatiquement ; la limite indique le parent à fermer, sans jamais arrêter ce parent. Suppression du report particulier des relais Windows dans la fenêtre Avalonia pour assurer la parité.
+- Retour arrière : `UpdateService.GetRollbackDiagnosisAsync(host)` conserve le constat de `VerifyLaunch`, analyse la fin du journal du backend et refait un scan tolérant. `VelopackBackend` calcule le chemin avec l'AppId et lit au plus 64 Kio du journal Windows. `UpdatesDialog.HandleLaunchAsync(service, host, owner)` vérifie le lancement, montre l'échec et propose de reporter ou de réessayer par le parcours normal (recherche, téléchargement, accord, préparation, contrôle final).
+- `UpdatePaths.LeaveInstallDirectory()` quitte le dossier d'installation au démarrage avant de lancer des enfants. Recommandé aux hôtes, en particulier DockPad et ses terminaux.
+- Textes intégrés anglais/français complets (104 clés). Aucune rupture de signature existante ; ajout d'API et durcissement du consentement pour les dossiers courants. macOS garde la détection existante ; pas de détection des dossiers courants ni de chemin de journal Velopack automatique sur macOS. Un hôte Windows 32 bits ou ARM64 ne lit pas les dossiers courants.
+
 ## 0.7.1 — 2026-12-23
 
 - `Mue.Avalonia` passe à Avalonia 12.2.2 (version exacte, comme avant pour 12.1.4) : une appli Avalonia doit employer la même version. Demandé par AlterVNC.
