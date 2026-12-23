@@ -22,6 +22,18 @@ public sealed record UpdateNoteBlock(UpdateNoteKind Kind, int Indent, IReadOnlyL
     public string Title => Inlines.FirstOrDefault()?.Kind == UpdateInlineKind.Bold ? Inlines[0].Text.TrimEnd('.', ' ') : Text;
     public string Summary => Inlines.FirstOrDefault()?.Kind == UpdateInlineKind.Bold ? string.Concat(Inlines.Skip(1).Select(i => i.Text)).Trim() : "";
 }
+/// <summary>La ligne courte du diaporama : le résumé d'une nouveauté jusqu'à sa première pause (point, deux-points, point-virgule).</summary>
+public static class ReleaseNotesText
+{
+    private static readonly string[] Pauses = [". ", " : ", " ; ", ": ", "; "];
+    public static string Teaser(string summary)
+    {
+        var end = Pauses.Select(p => summary.IndexOf(p, StringComparison.Ordinal)).Where(i => i > 0).DefaultIfEmpty(-1).Min();
+        if (end < 0) return summary;
+        var head = summary[..end].TrimEnd();
+        return summary[end] == '.' ? head + "." : head;
+    }
+}
 public sealed record UpdateNotes(DateOnly? Date, IReadOnlyList<UpdateNoteBlock> Blocks)
 {
     internal static readonly Regex ReleaseHeading = new(@"^##\s+\[([^\]]+)\]\s*[—–-]\s*(\d{4}-\d{2}-\d{2})\s*$", RegexOptions.Multiline);

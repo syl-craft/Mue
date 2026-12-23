@@ -78,4 +78,11 @@ public class UpdateNotesTests
         Assert.Equal(new[] { UpdateInlineKind.Bold, UpdateInlineKind.Code, UpdateInlineKind.Text }, notes.Blocks[0].Inlines.Select(i => i.Kind));
         Assert.Equal("Final paragraph.", Assert.Single(notes.Blocks[1].Inlines).Text);
     }
+
+    [Theory]
+    [InlineData("Un clic ouvre la fenêtre « Nouvelle tuile » : collez un chemin. Puis validez.", "Un clic ouvre la fenêtre « Nouvelle tuile »")]
+    [InlineData("Entrée lance le résultat. Un clic lance la ligne.", "Entrée lance le résultat.")]
+    [InlineData("Les deux modes sont visibles ; chaque grille garde sa page.", "Les deux modes sont visibles")]
+    [InlineData("Une seule phrase sans pause", "Une seule phrase sans pause")]
+    public void TeaserStopsAtTheFirstPause(string summary, string teaser) => Assert.Equal(teaser, ReleaseNotesText.Teaser(summary));
 }

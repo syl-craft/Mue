@@ -187,7 +187,7 @@ internal sealed class SuccessNotesPanel : StackPanel, IDisposable
         Index = ((index % _slides.Count) + _slides.Count) % _slides.Count;
         var slide = _slides[Index]; _stage.Children.Insert(0, slide.Media);
         _title.Text = slide.Note.Title;
-        var summary = slide.Note.Summary; var end = summary.IndexOf(". ", StringComparison.Ordinal); _line.Text = end >= 0 ? summary[..(end + 1)] : summary;
+        _line.Text = ReleaseNotesText.Teaser(slide.Note.Summary);
         _number.Text = UpdateTexts.F("Notes_Position", Index + 1, _slides.Count);
         _started = DateTime.UtcNow;
         for (var i = 0; i < _bars.Count; i++) _bars[i].Value = i <= Index ? 1 : 0;
