@@ -12,18 +12,29 @@ namespace Mue.Wpf;
 public partial class UpdatesDialog : Window
 {
     /// <summary>À appeler une fois au démarrage sur le thread UI, après ouverture de la fenêtre propriétaire.</summary>
-    public static async Task<UpdateLaunchOutcome> HandleLaunchAsync(UpdateService updates, IUpdateDialogHost host, Window owner)
+    public static Task<UpdateLaunchOutcome> HandleLaunchAsync(UpdateService updates, IUpdateDialogHost host, Window owner)
+        => HandleLaunchAsync(updates, host, owner, new UpdatesDialogOptions());
+
+    public static async Task<UpdateLaunchOutcome> HandleLaunchAsync(UpdateService updates, IUpdateDialogHost host, Window owner, UpdatesDialogOptions options)
     {
-        var outcome = updates.VerifyLaunch();
+        var outcome = updates.LastLaunch ?? updates.VerifyLaunch();
+        if (outcome.Result == UpdateLaunchResult.Succeeded)
+        {
+            if (!options.ShowSuccessWindow || !owner.IsVisible) return outcome;
+            var success = new UpdateBlockersDialog(updates.BlockerQuery, new([]), host, UpdateShutdownBehavior.Refuse)
+            { ApplicationIcon = options.ApplicationIcon, AllNotes = () => OpenLink(host.ReleasePage(outcome.CurrentVersion.TrimStart('v'))) };
+            success.ShowSuccess(outcome);
+            success.Owner = owner; success.ShowDialog();
+            return outcome;
+        }
         var diagnosis = await updates.GetRollbackDiagnosisAsync(host);
-        if (diagnosis == null) return outcome;
-        if (!owner.IsVisible) return diagnosis.Launch;
+        if (diagnosis == null || !owner.IsVisible) return outcome;
         var dialog = new UpdateBlockersDialog(updates.BlockerQuery, diagnosis.Scan, host, UpdateShutdownBehavior.Refuse)
-        { Owner = owner, Diagnosis = diagnosis };
+        { Diagnosis = diagnosis, ApplicationIcon = options.ApplicationIcon, RetryWhenResolved = true };
+        dialog.Owner = owner;
         if (dialog.ShowDialog() != true) return diagnosis.Launch;
-        // Le parcours normal conserve la vérification de l'hôte, l'accord sur son résumé et le contrôle final.
-        var retry = new UpdatesDialog(updates, host) { Owner = owner };
-        retry.Show();
+        var retry = new UpdatesDialog(updates, host, options);
+        retry.Owner = owner; retry.Show();
         await updates.CheckAsync();
         if (retry.IsVisible) await retry.InstallAsync();
         return diagnosis.Launch;
@@ -36,6 +47,8 @@ public partial class UpdatesDialog : Window
     private readonly IUpdateDialogHost _host;
     private readonly Func<UpdateBlockersDialog, bool?> _showBlockers;
     private readonly bool _separateInstallStep;
+    private readonly bool _customShowBlockers;
+    private UpdatesDialogOptions _options = new();
     public UpdatesDialog(UpdateService updates, IUpdateDialogHost host, Func<UpdateBlockersDialog, bool?>? showBlockers = null)
     {
         InitializeComponent(); _updates = updates; _host = host; DataContext = updates;
@@ -47,6 +60,7 @@ public partial class UpdatesDialog : Window
         // Seules les ressources de l'application comptent : TryFindResource trouverait aussi le style de Windows.
         if (MueStyles.Theme != null && Application.Current?.Resources[typeof(CheckBox)] == null)
             Automatic.SetResourceReference(ForegroundProperty, "Brush.Text");
+        _customShowBlockers = showBlockers != null;
         _showBlockers = showBlockers ?? (dialog => dialog.ShowDialog());
         Automatic.IsChecked = _updates.Automatic;
         _updates.PropertyChanged += Updates_Changed;
@@ -64,6 +78,7 @@ public partial class UpdatesDialog : Window
     public UpdatesDialog(UpdateService updates, IUpdateDialogHost host, UpdatesDialogOptions options)
         : this(updates, host, options.ShowBlockers)
     {
+        _options = options;
         _separateInstallStep = options.SeparateInstallStep;
         CreditLink.Visibility = options.ShowCredit ? Visibility.Visible : Visibility.Collapsed;
         if (_separateInstallStep == false) return;
@@ -161,9 +176,13 @@ public partial class UpdatesDialog : Window
         NotesBlocks.Children.Clear();
         foreach (var block in _renderedNotes.Blocks)
         {
-            var text = new TextBlock { TextWrapping = TextWrapping.Wrap, FontSize = 13,
+            var text = new TextBlock
+            {
+                TextWrapping = TextWrapping.Wrap,
+                FontSize = 13,
                 Margin = new Thickness(block.Kind == UpdateNoteKind.Bullet ? 18 + block.Indent * 6 : 0,
-                    block.Kind is UpdateNoteKind.Heading or UpdateNoteKind.Subheading ? 10 : 0, 8, 6) };
+                    block.Kind is UpdateNoteKind.Heading or UpdateNoteKind.Subheading ? 10 : 0, 8, 6)
+            };
             if (block.Kind is UpdateNoteKind.Heading or UpdateNoteKind.Subheading) text.FontWeight = FontWeights.SemiBold;
             if (block.Kind == UpdateNoteKind.Bullet) text.Inlines.Add(new Run("•  "));
             foreach (var inline in block.Inlines)
@@ -198,7 +217,8 @@ public partial class UpdatesDialog : Window
     {
         var version = (_updates.Release?.Version ?? _updates.CurrentVersion).TrimStart('v');
         System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(
-            _host.ReleasePage(version)) { UseShellExecute = true });
+            _host.ReleasePage(version))
+        { UseShellExecute = true });
     }
     private void DownloadLatest_Click(object sender, RoutedEventArgs e) =>
         System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(_host.LatestReleasePage) { UseShellExecute = true });
@@ -222,12 +242,39 @@ public partial class UpdatesDialog : Window
             var check = await _host.CheckAsync(this, System.Threading.CancellationToken.None);
             SetPreparationSummary(check.Summary);
             if (!check.CanContinue) return;
+            if (!_customShowBlockers && IsVisible)
+            {
+                var flow = new UpdateBlockersDialog(_updates.BlockerQuery, new([]), _host, _updates.ShutdownBehavior, summary: check.Summary)
+                { CurrentVersion = _updates.CurrentVersion, TargetVersion = _updates.NewVersion, ApplicationIcon = _options.ApplicationIcon };
+                flow.ContinueInstallation = async () =>
+                {
+                    try
+                    {
+                        var final = await Task.Run(() => _host.Finder.Find(_updates.BlockerQuery, _host.Classifier, enrich: false));
+                        if (UpdateBlockers.HasUnacceptedBlockers(final.Blockers, _updates.ShutdownBehavior, flow.IgnoredBlockers))
+                            throw new IOException(UpdateTexts.T("Update_LockError"));
+                        if (!await _host.PrepareAsync(flow, System.Threading.CancellationToken.None)) return false;
+                        await flow.ShowInstallationStepAsync(2);
+                        _host.BeforeApply();
+                        try { _updates.Apply(); }
+                        catch { _host.ApplyFailed(); throw; }
+                        _host.ExitAfterApply();
+                        return true;
+                    }
+                    catch (OperationCanceledException) { return false; }
+                    catch (Exception ex) { flow.MarkInstallationFailed(); _host.Log.Warn(ex, "Cannot apply update"); _host.ShowError(ex.Message, flow); return false; }
+                };
+                flow.Loaded += async (_, _) => await flow.RetryAsync();
+                flow.Owner = this; flow.ShowDialog();
+                return;
+            }
             var scan = await Task.Run(() => _host.Finder.Find(_updates.BlockerQuery, _host.Classifier));
             IReadOnlySet<(int Pid, long Started)> ignored = new HashSet<(int Pid, long Started)>();
             if (scan.Blockers.Count > 0 || check.Summary != null)
             {
                 var dialog = new UpdateBlockersDialog(_updates.BlockerQuery, scan, _host,
-                    _updates.ShutdownBehavior, summary: check.Summary);
+                    _updates.ShutdownBehavior, summary: check.Summary)
+                { CurrentVersion = _updates.CurrentVersion, TargetVersion = _updates.NewVersion, ApplicationIcon = _options.ApplicationIcon };
                 if (IsVisible) dialog.Owner = this;
                 if (_showBlockers(dialog) != true) return;
                 ignored = dialog.IgnoredBlockers;

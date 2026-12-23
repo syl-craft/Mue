@@ -160,7 +160,8 @@ await Mue.Wpf.UpdatesDialog.HandleLaunchAsync(service, dialogHost, mainWindow);
 
 Pour PicaLite/AlterVNC, même appel avec `Mue.Avalonia.UpdatesDialog`. Un seul appel suffit ; conserver
 `FileUpdatePendingStore` dans le profil pour retrouver la version attendue après redémarrage.
-Sans retour arrière, aucune fenêtre, aucun accès au journal ni scan. Après `RolledBack`, la fenêtre indique
+Un lancement ordinaire ne montre aucune fenêtre et ne consulte ni journal ni processus. Un lancement réussi affiche
+la confirmation décrite ci-dessous (désactivable). Après `RolledBack`, la fenêtre indique
 la version visée, la cause estimée et les programmes à fermer, puis propose **Réessayer l'installation** / **Plus tard**.
 Réessayer ouvre le parcours normal : recherche de la version actuellement proposée par la source, téléchargement
 (éventuellement depuis le cache Velopack), vérification de l'hôte, accord sur son résumé, contrôle final, préparation
@@ -196,6 +197,38 @@ possible et sera refusée par le contrôle final si elle est déjà présente à
 **macOS :** le parcours de retour arrière et les nouveaux états fonctionnent, mais la lecture des dossiers courants
 et le chemin automatique du journal Velopack ne sont pas fournis. Le scan natif existant reste inchangé ; sans journal
 fourni par un backend, le diagnostic explique que la cause est inconnue.
+
+### Fenêtre animée d’installation (0.8.0)
+
+WPF et Avalonia partagent la structure et les décisions d’affichage : anneau de 184 px, groupes et raisons,
+états par processus, étapes, confirmation et diagnostic. La fenêtre mesure 720 × 660 par défaut et sa liste défile.
+
+```csharp
+var dialogOptions = new Mue.Wpf.UpdatesDialogOptions
+{
+    ApplicationIcon = applicationImage, // WPF : ImageSource ; Avalonia : IImage
+    ShowSuccessWindow = true,
+};
+var dialog = new Mue.Wpf.UpdatesDialog(service, dialogHost, dialogOptions);
+await Mue.Wpf.UpdatesDialog.HandleLaunchAsync(service, dialogHost, mainWindow, dialogOptions);
+// Même API avec Mue.Avalonia.UpdatesDialog / UpdatesDialogOptions.
+```
+
+L’icône appartient à l’hôte ; sans image, un glyphe neutre apparaît. Pour une fenêtre de bloqueurs construite
+directement : `ApplicationIcon`, `CurrentVersion` et `TargetVersion`. `UpdateTexts.AppName` fournit le nom de l’appli.
+Passer `ShowSuccessWindow = false` à `HandleLaunchAsync` masque seulement la confirmation de succès.
+
+Après redémarrage vérifié, la fenêtre montre la durée depuis `Apply` et les puces des notes réellement téléchargées.
+Les magasins fournis implémentent l’extension facultative `IUpdateInstallationStore`, avec un fichier adjacent
+`.installation.json` pour `FileUpdatePendingStore`. Les anciens marqueurs et les magasins personnalisés existants
+restent valides ; les informations indisponibles sont omises. `UpdateService.LastLaunch` conserve le constat même
+si l’hôte a déjà consommé le marqueur avec `VerifyLaunch`.
+
+Le backend ne fournit pas de pourcentage de copie : les étapes suivent les événements réels et la réussite attend
+le redémarrage. Les animations natives respectent les préférences Windows et macOS. Les boutons sont accessibles
+au clavier et les changements d’état sont traduits et exposés aux lecteurs d’écran.
+
+Voir [les jetons, la conservation des contrats, les captures et les écarts avec la maquette](installation-ui.md).
 
 ## Ligne de commande
 
@@ -370,6 +403,10 @@ Brush.Border              Brush.Accent             Brush.AccentText
 Brush.AccentTint          Brush.AccentSelected     Brush.AccentBorderSoft
 Brush.Danger              Brush.DangerSurface      Brush.DangerBorder
 Brush.WarnTextAlt         Brush.TextDisabled       Brush.AccentTintStrong
+Brush.Success             Brush.Warning            Brush.WarningSurface
+Brush.GroupRelay          Brush.GroupDirectory     Brush.GroupFiles
+Brush.ProgressTrack       Brush.Footer             Brush.ActionForeground
+Brush.DangerForeground
 ```
 
 Les références dynamiques suivent les remplacements de ressources de l'hôte. Ses styles

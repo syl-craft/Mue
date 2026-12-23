@@ -22,5 +22,11 @@ node render.mjs --serve                                 # http://localhost:4174/
 Les textes viennent de `Strings.resx` (0.3.0). Quand une fenêtre change dans Mue, mettre à jour `ui.js`
 d'après le XAML, puis comparer une image clé à une capture de la vraie fenêtre.
 
+Pour la refonte 0.8.0, les captures de contrôle viennent des tests natifs `InstallationWindowTests`, sous
+`artifacts/redesign/`. Les anciens clips ci-dessus restent des démonstrations de la 0.3.0.
+`node capture-installation-reference.mjs <Main.dc.html> <sortie>` rend les sept états de la nouvelle maquette
+en clair et sombre, sans son `support.js` et sans accès réseau. Les images `*-client.png` omettent les 32 px
+de barre de titre pour les comparer aux captures de zone cliente des deux adaptateurs.
+
 Choix : la fenêtre des programmes à fermer fait 620 px de haut au lieu de 540, pour montrer trois groupes
 sans défilement (la fenêtre est redimensionnable).

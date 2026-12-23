@@ -34,6 +34,8 @@
 
 ## Fonctionnalités
 
+La 0.8.0 ajoute un [parcours d’installation animé](docs/guide.fr.md#fenêtre-animée-dinstallation-080), identique en WPF et Avalonia, avec confirmation au redémarrage et diagnostic de retour arrière.
+
 | Fonctionnalité | |
 |---|---|
 | 🔎 **Recherche planifiée** | Première recherche 20 s après le démarrage, puis au plus toutes les 6 h ; annulée à l'arrêt |

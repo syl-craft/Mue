@@ -14,17 +14,27 @@ namespace Mue.Avalonia;
 public partial class UpdatesDialog : Window
 {
     /// <summary>À appeler une fois au démarrage sur le thread UI, après ouverture de la fenêtre propriétaire.</summary>
-    public static async Task<UpdateLaunchOutcome> HandleLaunchAsync(UpdateService updates, IUpdateDialogHost host, Window owner)
+    public static Task<UpdateLaunchOutcome> HandleLaunchAsync(UpdateService updates, IUpdateDialogHost host, Window owner)
+        => HandleLaunchAsync(updates, host, owner, new UpdatesDialogOptions());
+
+    public static async Task<UpdateLaunchOutcome> HandleLaunchAsync(UpdateService updates, IUpdateDialogHost host, Window owner, UpdatesDialogOptions options)
     {
-        var outcome = updates.VerifyLaunch();
+        var outcome = updates.LastLaunch ?? updates.VerifyLaunch();
+        if (outcome.Result == UpdateLaunchResult.Succeeded)
+        {
+            if (!options.ShowSuccessWindow || !owner.IsVisible) return outcome;
+            var success = new UpdateBlockersDialog(updates.BlockerQuery, new([]), host, UpdateShutdownBehavior.Refuse)
+            { ApplicationIcon = options.ApplicationIcon, AllNotes = () => OpenLink(host.ReleasePage(outcome.CurrentVersion.TrimStart('v'))) };
+            success.ShowSuccess(outcome);
+            await success.ShowDialog<bool?>(owner);
+            return outcome;
+        }
         var diagnosis = await updates.GetRollbackDiagnosisAsync(host);
-        if (diagnosis == null) return outcome;
-        if (!owner.IsVisible) return diagnosis.Launch;
+        if (diagnosis == null || !owner.IsVisible) return outcome;
         var dialog = new UpdateBlockersDialog(updates.BlockerQuery, diagnosis.Scan, host, UpdateShutdownBehavior.Refuse)
-        { Diagnosis = diagnosis };
+        { Diagnosis = diagnosis, ApplicationIcon = options.ApplicationIcon, RetryWhenResolved = true };
         if (await dialog.ShowDialog<bool?>(owner) != true) return diagnosis.Launch;
-        // Le parcours normal conserve la vérification de l'hôte, l'accord sur son résumé et le contrôle final.
-        var retry = new UpdatesDialog(updates, host);
+        var retry = new UpdatesDialog(updates, host, options);
         retry.Show(owner);
         await updates.CheckAsync();
         if (retry.IsVisible) await retry.InstallAsync();
@@ -41,6 +51,8 @@ public partial class UpdatesDialog : Window
     private bool _installing;
     private bool _closed;
     private readonly bool _separateInstallStep;
+    private readonly bool _customShowBlockers;
+    private UpdatesDialogOptions _options = new();
 
     public UpdatesDialog(UpdateService updates, IUpdateDialogHost host,
         Func<UpdateBlockersDialog, Task<bool?>>? showBlockers = null)
@@ -48,6 +60,7 @@ public partial class UpdatesDialog : Window
         InitializeComponent();
         _updates = updates;
         _host = host;
+        _customShowBlockers = showBlockers != null;
         _showBlockers = showBlockers ?? (dialog => dialog.ShowDialog<bool?>(this));
         DataContext = updates;
         _updates.PropertyChanged += Updates_Changed;
@@ -75,6 +88,7 @@ public partial class UpdatesDialog : Window
     public UpdatesDialog(UpdateService updates, IUpdateDialogHost host, UpdatesDialogOptions options)
         : this(updates, host, options.ShowBlockers)
     {
+        _options = options;
         _separateInstallStep = options.SeparateInstallStep;
         CreditLink.IsVisible = options.ShowCredit;
         RefreshDisplay();
@@ -99,11 +113,15 @@ public partial class UpdatesDialog : Window
         StateLabel.Bind(TextBlock.ForegroundProperty, new DynamicResourceExtension(_updates.State == UpdateState.Failed ? "Brush.Danger" : "Brush.TextLabel"));
         StatusBanner.Bind(Border.BackgroundProperty, new DynamicResourceExtension(_updates.State switch
         {
-            UpdateState.Ready => "Brush.AccentTint", UpdateState.Failed => "Brush.DangerSurface", _ => "Brush.SurfaceCard",
+            UpdateState.Ready => "Brush.AccentTint",
+            UpdateState.Failed => "Brush.DangerSurface",
+            _ => "Brush.SurfaceCard",
         }));
         StatusBanner.Bind(Border.BorderBrushProperty, new DynamicResourceExtension(_updates.State switch
         {
-            UpdateState.Ready => "Brush.AccentBorderSoft", UpdateState.Failed => "Brush.DangerBorder", _ => "Brush.Border",
+            UpdateState.Ready => "Brush.AccentBorderSoft",
+            UpdateState.Failed => "Brush.DangerBorder",
+            _ => "Brush.Border",
         }));
         RenderNotes();
     }
@@ -123,7 +141,8 @@ public partial class UpdatesDialog : Window
         {
             var text = new TextBlock
             {
-                TextWrapping = TextWrapping.Wrap, FontSize = 13,
+                TextWrapping = TextWrapping.Wrap,
+                FontSize = 13,
                 Margin = new Thickness(block.Kind == UpdateNoteKind.Bullet ? 18 + block.Indent * 6 : 0,
                     block.Kind is UpdateNoteKind.Heading or UpdateNoteKind.Subheading ? 10 : 0, 8, 6),
             };
@@ -220,12 +239,40 @@ public partial class UpdatesDialog : Window
             var check = await _host.CheckAsync(this, _lifetime.Token);
             SetPreparationSummary(check.Summary);
             if (!check.CanContinue) return;
+            if (!_customShowBlockers && IsVisible)
+            {
+                var flow = new UpdateBlockersDialog(_updates.BlockerQuery, new([]), _host, _updates.ShutdownBehavior, summary: check.Summary)
+                { CurrentVersion = _updates.CurrentVersion, TargetVersion = _updates.NewVersion, ApplicationIcon = _options.ApplicationIcon };
+                flow.ContinueInstallation = async () =>
+                {
+                    try
+                    {
+                        var final = await Task.Run(() => _host.Finder.Find(_updates.BlockerQuery, _host.Classifier, enrich: false));
+                        if (UpdateBlockers.HasUnacceptedBlockers(final.Blockers, _updates.ShutdownBehavior, flow.IgnoredBlockers))
+                            throw new IOException(UpdateTexts.T("Update_LockError"));
+                        if (!await _host.PrepareAsync(flow, _lifetime.Token)) return false;
+                        _lifetime.Token.ThrowIfCancellationRequested();
+                        await flow.ShowInstallationStepAsync(2);
+                        _host.BeforeApply();
+                        try { _updates.Apply(); }
+                        catch { _host.ApplyFailed(); throw; }
+                        _host.ExitAfterApply();
+                        return true;
+                    }
+                    catch (OperationCanceledException) { return false; }
+                    catch (Exception ex) { flow.MarkInstallationFailed(); _host.Log.Warn(ex, "Cannot apply update"); _host.ShowError(ex.Message, flow); return false; }
+                };
+                flow.Opened += async (_, _) => await flow.RetryAsync();
+                await flow.ShowDialog<bool?>(this);
+                return;
+            }
             var scan = await Task.Run(() => _host.Finder.Find(_updates.BlockerQuery, _host.Classifier), _lifetime.Token);
             IReadOnlySet<(int Pid, long Started)> ignored = new HashSet<(int Pid, long Started)>();
             if (scan.Blockers.Count > 0 || check.Summary != null)
             {
                 var dialog = new UpdateBlockersDialog(_updates.BlockerQuery, scan, _host,
-                    _updates.ShutdownBehavior, summary: check.Summary);
+                    _updates.ShutdownBehavior, summary: check.Summary)
+                { CurrentVersion = _updates.CurrentVersion, TargetVersion = _updates.NewVersion, ApplicationIcon = _options.ApplicationIcon };
                 if (await _showBlockers(dialog) != true) return;
                 ignored = dialog.IgnoredBlockers;
             }

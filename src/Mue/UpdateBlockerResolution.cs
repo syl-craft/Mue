@@ -8,11 +8,18 @@ public sealed class UpdateBlockerResolution
         public HashSet<(int, long)> Closed { get; } = [];
         public HashSet<(int, long)> Seen { get; } = [];
         public bool Authorized = true;
-        public Dictionary<(int, long), bool> Relaunched { get; } = [];
+        public Dictionary<(int, long), (bool Limited, int Attempt)> Relaunched { get; } = [];
         public int Retries;
     }
     private readonly Dictionary<string, Group> _groups = new(StringComparer.OrdinalIgnoreCase);
     private static string Key(UpdateBlocker b) => b.IsRelay ? "relay" : "program:" + b.Name;
+
+    /// <summary>Conserve le résultat d'une fermeture quand un nouveau scan retrouve la même identité.</summary>
+    public static void RestoreCloseResult(UpdateBlocker candidate, UpdateBlocker previous)
+    {
+        if (candidate.Pid == previous.Pid && candidate.Started == previous.Started)
+            candidate.CloseResult = previous.CloseResult;
+    }
 
     /// <summary>Mémorise les identités déjà présentes ; un choix partiel n'autorise pas les générations futures du groupe.</summary>
     public void AuthorizeGroups(IReadOnlyList<UpdateBlocker> all, IReadOnlyList<UpdateBlocker> selected)
@@ -66,14 +73,16 @@ public sealed class UpdateBlockerResolution
                 if (group.Relaunched.TryGetValue((blocker.Pid, blocker.Started), out var limited))
                 {
                     blocker.RelaunchedBy = string.IsNullOrWhiteSpace(blocker.ParentName) ? UpdateTexts.T("Update_UnknownProgram") : blocker.ParentName;
-                    blocker.RespawnLimitReached = limited;
+                    blocker.RespawnAttempt = limited.Attempt;
+                    blocker.RespawnLimitReached = limited.Limited;
                 }
             foreach (var blocker in renewed)
             {
                 blocker.RelaunchedBy = string.IsNullOrWhiteSpace(blocker.ParentName) ? UpdateTexts.T("Update_UnknownProgram") : blocker.ParentName;
                 blocker.Selected = true;
+                blocker.RespawnAttempt = Math.Min(3, group.Retries + 1);
                 blocker.RespawnLimitReached = group.Retries >= 3;
-                group.Relaunched[(blocker.Pid, blocker.Started)] = blocker.RespawnLimitReached;
+                group.Relaunched[(blocker.Pid, blocker.Started)] = (blocker.RespawnLimitReached, blocker.RespawnAttempt);
                 if (!blocker.RespawnLimitReached) retry.Add(blocker);
             }
             if (renewed.Length > 0 && group.Retries < 3) group.Retries++;

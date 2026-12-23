@@ -19,6 +19,9 @@ internal static class ContrastPairs
         ("Brush.AccentText", "Brush.Surface"), ("Brush.AccentText", "Brush.AccentTint"), ("Brush.AccentText", "Brush.AccentSelected"),
         ("Brush.Danger", "Brush.Surface"), ("Brush.Danger", "Brush.DangerSurface"),
         ("Brush.WarnTextAlt", "Brush.SurfaceCard"),
+        ("Brush.Success", "Brush.SurfaceCard"), ("Brush.Warning", "Brush.WarningSurface"),
+        ("Brush.ActionForeground", "Brush.Accent"), ("Brush.DangerForeground", "Brush.Danger"),
+        ("Brush.TextDetail", "Brush.Footer"), ("Brush.TextDetail", "Brush.SurfaceMuted"),
         // Boutons Avalonia survolés et enfoncés (Defaults.axaml) : le texte garde sa couleur, le fond change.
         ("Brush.Text", "Brush.AccentTintStrong"), ("Brush.Text", "Brush.AccentSelected"),
         ("Brush.AccentText", "Brush.AccentTintStrong"),

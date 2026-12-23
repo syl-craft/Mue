@@ -7,6 +7,7 @@ public static class UpdateStyleKeys
 {
     public static IReadOnlyList<string> Brushes { get; } = Array.AsReadOnly(new[]
     {
+        "Brush.Success", "Brush.Warning", "Brush.WarningSurface", "Brush.GroupRelay", "Brush.GroupDirectory", "Brush.GroupFiles", "Brush.ProgressTrack", "Brush.Footer", "Brush.ActionForeground", "Brush.DangerForeground",
         "Brush.Accent", "Brush.AccentBorderSoft", "Brush.AccentSelected", "Brush.AccentText", "Brush.AccentTint",
         "Brush.AccentTintStrong", "Brush.Border", "Brush.Danger", "Brush.DangerBorder", "Brush.DangerSurface",
         "Brush.Separator", "Brush.Surface", "Brush.SurfaceCard", "Brush.SurfaceMuted", "Brush.Text", "Brush.TextDetail",

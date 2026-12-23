@@ -140,6 +140,7 @@ public static class MueStyles
         var highlight = SystemColors.HighlightBrush;
         return new (string, Brush)[]
         {
+            ("Brush.Success", text), ("Brush.Warning", text), ("Brush.WarningSurface", window), ("Brush.GroupRelay", text), ("Brush.GroupDirectory", text), ("Brush.GroupFiles", text), ("Brush.ProgressTrack", text), ("Brush.Footer", window), ("Brush.ActionForeground", ActionForeground()), ("Brush.DangerForeground", window),
             ("Brush.Accent", highlight), ("Brush.AccentBorderSoft", highlight), ("Brush.AccentSelected", window),
             ("Brush.AccentText", text), ("Brush.AccentTint", window), ("Brush.AccentTintStrong", window),
             ("Brush.Border", text), ("Brush.Danger", text), ("Brush.DangerBorder", text), ("Brush.DangerSurface", window),
@@ -147,6 +148,18 @@ public static class MueStyles
             ("Brush.Text", text), ("Brush.TextDetail", text), ("Brush.TextDisabled", SystemColors.GrayTextBrush),
             ("Brush.TextLabel", text), ("Brush.TextSmall", window), ("Brush.TextSubtle", text), ("Brush.WarnTextAlt", text),
         };
+    }
+
+    private static Brush ActionForeground()
+    {
+        static double L(Color c)
+        {
+            static double C(byte b) { var s = b / 255d; return s <= .04045 ? s / 12.92 : Math.Pow((s + .055) / 1.055, 2.4); }
+            return .2126 * C(c.R) + .7152 * C(c.G) + .0722 * C(c.B);
+        }
+        var background = L(SystemColors.HighlightColor);
+        double Ratio(Color color) { var text = L(color); return (Math.Max(text, background) + .05) / (Math.Min(text, background) + .05); }
+        return Ratio(SystemColors.HighlightTextColor) >= Ratio(SystemColors.WindowTextColor) ? SystemColors.HighlightTextBrush : SystemColors.WindowTextBrush;
     }
 
     private static void StartFollowingSystem()

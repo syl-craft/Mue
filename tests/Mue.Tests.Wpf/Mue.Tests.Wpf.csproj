@@ -2,6 +2,7 @@
   <PropertyGroup>
     <TargetFramework>net8.0-windows</TargetFramework>
     <UseWPF>true</UseWPF>
+    <DefineConstants>$(DefineConstants);MUE_WPF</DefineConstants>
     <IsPackable>false</IsPackable>
     <IsTestProject>true</IsTestProject>
   </PropertyGroup>
@@ -12,5 +13,6 @@
     <Using Include="Xunit" />
     <ProjectReference Include="../../src/Mue.Wpf/Mue.Wpf.csproj" />
     <Compile Include="../Shared/ContrastPairs.cs" Link="Shared/ContrastPairs.cs" />
+    <Compile Include="../Shared/InstallationWindowTests.cs" Link="Shared/InstallationWindowTests.cs" />
   </ItemGroup>
 </Project>

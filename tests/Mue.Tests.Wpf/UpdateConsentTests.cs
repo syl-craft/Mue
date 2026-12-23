@@ -53,6 +53,7 @@ public partial class UpdateConsentTests
         WpfTestHost.Show(dialog, window =>
         {
             Press(window, "CloseButton");
+            WaitUntil(() => Button(window, "PostponeButton").IsEnabled);
             Assert.Equal(4, closed);
             Assert.True(current.RespawnLimitReached);
             Assert.Contains("Codex", current.RelaunchText);
@@ -83,16 +84,16 @@ public partial class UpdateConsentTests
             Assert.Contains(UpdateTexts.AppName, blocker.ReasonText);
             Press(current, "CloseButton");
             Assert.Equal(UpdateBlockerState.Closing, blocker.State);
-            Assert.Equal(UpdateTexts.T("Update_BlockerClosing"), Button(current, "CloseButton").Content);
+            Assert.Equal(UpdateTexts.F("Install_ClosingCount", 0, 1), Button(current, "CloseButton").Content);
             Assert.False(Button(current, "CloseButton").IsEnabled);
             closed.SetResult(UpdateBlockerCloseResult.Closed);
-            WaitUntil(() => Equals(Button(current, "CloseButton").Content, UpdateTexts.T("Update_BlockerChecking")));
+            WaitUntil(() => Equals(Button(current, "CloseButton").Content, UpdateTexts.F("Install_ClosingCount", 1, 1)));
             Assert.Equal(UpdateBlockerState.Closed, blocker.State);
             scanned.SetResult(new([]));
             WaitUntil(() => Button(current, "CloseButton").IsEnabled);
             Assert.True(current.IsVisible);
             Assert.Equal(UpdateTexts.T("Update_RetryInstallation"), Button(current, "CloseButton").Content);
-            Assert.NotEmpty(((ItemsControl)current.FindName("WorkResults")).Items);
+            Assert.NotEmpty(current.DisplayedBlockers);
             Press(current, "CloseButton");
         });
         Assert.DoesNotContain("prepare", host.Calls);

@@ -14,6 +14,7 @@ public sealed class UpdateBlocker : System.ComponentModel.INotifyPropertyChanged
     public UpdateBlockerCloseResult? CloseResult { get; internal set; }
     private string? _relaunchedBy;
     private bool _respawnLimitReached;
+    public int RespawnAttempt { get; internal set; }
     public UpdateBlockerReason Reason { get; init; } = UpdateBlockerReason.Image;
     public UpdateBlockerState State
     {

@@ -34,6 +34,8 @@
 
 ## Features
 
+0.8.0 adds a shared [animated installation flow](https://github.com/syl-craft/Mue/blob/main/docs/guide.md#animated-installation-window-080) for WPF and Avalonia, with restart confirmation and rollback diagnosis.
+
 | Feature | |
 |---|---|
 | 🔎 **Scheduled search** | First check 20 s after start, then every 6 h at most, or only at startup (`AutomaticCheck.AtStartup`); cancelled on shutdown |

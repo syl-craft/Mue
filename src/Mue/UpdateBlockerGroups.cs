@@ -28,7 +28,8 @@ public sealed class UpdateBlockerGroup(bool isRelay, string program, IReadOnlyLi
 {
     public event PropertyChangedEventHandler? PropertyChanged;
     public bool IsRelay => isRelay;
-    public string Name => isRelay ? UpdateTexts.T("Update_McpGroup") : program;
+    public string? Title { get; init; }
+    public string Name => Title ?? (isRelay ? UpdateTexts.T("Update_McpGroup") : program);
     public string Help => UpdateTexts.T(isRelay ? "Update_McpHelp" : "Update_ProgramHelp");
     public IReadOnlyList<UpdateBlocker> Processes => processes;
     public int Count => processes.Count;

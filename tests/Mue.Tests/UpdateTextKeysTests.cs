@@ -7,7 +7,7 @@ public sealed class UpdateTextKeysTests
     [Fact]
     public void All_lists_every_neutral_key_including_the_040_additions()
     {
-        Assert.Equal(104, UpdateTextKeys.All.Count);
+        Assert.Equal(152, UpdateTextKeys.All.Count);
         Assert.Contains("Update_Credit", UpdateTextKeys.All);
         Assert.Contains("Update_ConfirmHelpForced", UpdateTextKeys.All);
         Assert.Contains("Update_ConfirmHelpAskToQuit", UpdateTextKeys.All);
@@ -59,7 +59,7 @@ public sealed class UpdateTextKeysTests
     [Fact]
     public void Style_keys_are_brushes_then_styles()
     {
-        Assert.Equal(25, UpdateStyleKeys.Required.Count);
+        Assert.Equal(35, UpdateStyleKeys.Required.Count);
         Assert.Equal(UpdateStyleKeys.Brushes.Concat(UpdateStyleKeys.Styles), UpdateStyleKeys.Required);
     }
 

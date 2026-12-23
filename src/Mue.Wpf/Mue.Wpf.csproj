@@ -2,9 +2,11 @@
   <PropertyGroup>
     <TargetFrameworks>net8.0-windows;net10.0-windows</TargetFrameworks>
     <UseWPF>true</UseWPF>
+    <DefineConstants>$(DefineConstants);MUE_WPF</DefineConstants>
     <Description>Dialogues WPF de mise à jour, habillés et traduits par l'application hôte.</Description>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="../Shared/*.cs" Link="Shared/%(Filename)%(Extension)" />
     <ProjectReference Include="../Mue/Mue.csproj" />
     <InternalsVisibleTo Include="Mue.Tests.Wpf" />
   </ItemGroup>
