@@ -218,6 +218,33 @@ public sealed class UpdateService : INotifyPropertyChanged, IDisposable
         }
         Notify();
     }
+    private UpdateLaunchOutcome? _lastLaunch;
+    /// <summary>Diagnostic asynchrone, même si VerifyLaunch a déjà consommé le marqueur. Aucun effet de préparation.</summary>
+    public async Task<UpdateRollbackDiagnosis?> GetRollbackDiagnosisAsync(IUpdateDialogHost host, CancellationToken token = default)
+    {
+        var launch = _lastLaunch ?? VerifyLaunch();
+        if (launch.Result != UpdateLaunchResult.RolledBack) return null;
+        string? tail = null;
+        if (_backend is IUpdateRollbackLog source)
+        {
+            try { tail = await Task.Run(() => source.ReadTailAsync(token), token).WaitAsync(TimeSpan.FromSeconds(1), token); }
+            catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
+            catch (Exception ex) { _options.Log.Warn(ex, "Cannot read installation diagnosis"); }
+        }
+        try
+        {
+            var scan = await Task.Run(() => host.Finder.Find(BlockerQuery, host.Classifier), token)
+                .WaitAsync(TimeSpan.FromSeconds(3), token);
+            return new(launch, UpdateRollbackLog.Analyze(tail), scan);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested) { throw; }
+        catch (Exception ex)
+        {
+            _options.Log.Warn(ex, "Cannot inspect installation blockers");
+            return new(launch, UpdateRollbackLog.Analyze(tail), new([]), ScanFailed: true);
+        }
+    }
+
     public UpdateLaunchOutcome VerifyLaunch()
     {
         var expected = _options.PendingStore.ExpectedVersion;
@@ -226,7 +253,7 @@ public sealed class UpdateService : INotifyPropertyChanged, IDisposable
         _options.PendingStore.ExpectedVersion = null;
         var result = expected.TrimStart('v') == current.TrimStart('v')
             ? UpdateLaunchResult.Succeeded : UpdateLaunchResult.RolledBack;
-        return new(result, expected, current);
+        return _lastLaunch = new(result, expected, current);
     }
     public void StartPolling() => _polling ??= PollAsync();
     private async Task PollAsync()

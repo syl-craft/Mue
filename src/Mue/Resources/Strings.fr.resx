@@ -282,4 +282,18 @@
   <data name="Common_Close" xml:space="preserve">
     <value>Fermer</value>
   </data>
+  <data name="Update_WorkingDirectoryReason" xml:space="preserve"><value>Lancé depuis le dossier de {AppName} : il en garde l’accès. Fermez le programme ; pour un terminal, fermez sa fenêtre.</value></data>
+  <data name="Update_FilesReason" xml:space="preserve"><value>Utilise des fichiers de {AppName}. Fermez le programme.</value></data>
+  <data name="Update_RelaunchedBy" xml:space="preserve"><value>Relancé par {0}. Fermez sa fenêtre ou le programme parent.</value></data>
+  <data name="Update_RespawnLimit" xml:space="preserve"><value>{0} relance ce programme : fermez {0} ou réessayez plus tard.</value></data>
+  <data name="Update_BlockerClosing" xml:space="preserve"><value>Fermeture…</value></data>
+  <data name="Update_BlockerChecking" xml:space="preserve"><value>Vérification…</value></data>
+  <data name="Update_BlockerClosed" xml:space="preserve"><value>Fermé ✓</value></data>
+  <data name="Update_BlockerFailed" xml:space="preserve"><value>Échec de la fermeture</value></data>
+  <data name="Update_RollbackTitle" xml:space="preserve"><value>La mise à jour vers {0} n’a pas pu s’installer</value></data>
+  <data name="Update_RollbackFilesInUse" xml:space="preserve"><value>Des programmes ont gardé l’accès au dossier d’installation. Fermez-les, puis réessayez.</value></data>
+  <data name="Update_RollbackInstallerError" xml:space="preserve"><value>L’installeur a signalé une erreur. Vous pouvez réessayer l’installation ou revenir plus tard.</value></data>
+  <data name="Update_RollbackUnknown" xml:space="preserve"><value>La version précédente a été restaurée. La cause n’a pas pu être déterminée ; fermez les programmes indiqués et réessayez.</value></data>
+  <data name="Update_RetryInstallation" xml:space="preserve"><value>Réessayer l’installation</value></data>
+  <data name="Update_CloseRetryCount" xml:space="preserve"><value>Fermer {0} et réessayer l’installation</value></data>
 </root>

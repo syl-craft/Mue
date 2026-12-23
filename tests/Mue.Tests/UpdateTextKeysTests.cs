@@ -7,7 +7,7 @@ public sealed class UpdateTextKeysTests
     [Fact]
     public void All_lists_every_neutral_key_including_the_040_additions()
     {
-        Assert.Equal(90, UpdateTextKeys.All.Count);
+        Assert.Equal(104, UpdateTextKeys.All.Count);
         Assert.Contains("Update_Credit", UpdateTextKeys.All);
         Assert.Contains("Update_ConfirmHelpForced", UpdateTextKeys.All);
         Assert.Contains("Update_ConfirmHelpAskToQuit", UpdateTextKeys.All);

@@ -282,4 +282,18 @@
   <data name="Common_Close" xml:space="preserve">
     <value>Close</value>
   </data>
+  <data name="Update_WorkingDirectoryReason" xml:space="preserve"><value>Launched from {AppName}’s folder: keeps it in use. Close the program; for a terminal, close its window.</value></data>
+  <data name="Update_FilesReason" xml:space="preserve"><value>Uses {AppName} files. Close the program.</value></data>
+  <data name="Update_RelaunchedBy" xml:space="preserve"><value>Relaunched by {0}. Close its window or parent program.</value></data>
+  <data name="Update_RespawnLimit" xml:space="preserve"><value>{0} keeps relaunching this program: close {0} or try again later.</value></data>
+  <data name="Update_BlockerClosing" xml:space="preserve"><value>Closing…</value></data>
+  <data name="Update_BlockerChecking" xml:space="preserve"><value>Checking…</value></data>
+  <data name="Update_BlockerClosed" xml:space="preserve"><value>Closed ✓</value></data>
+  <data name="Update_BlockerFailed" xml:space="preserve"><value>Could not close</value></data>
+  <data name="Update_RollbackTitle" xml:space="preserve"><value>The update to {0} could not be installed</value></data>
+  <data name="Update_RollbackFilesInUse" xml:space="preserve"><value>Programs kept the installation folder in use. Close them, then retry.</value></data>
+  <data name="Update_RollbackInstallerError" xml:space="preserve"><value>The installer reported an error. You can retry the installation or try again later.</value></data>
+  <data name="Update_RollbackUnknown" xml:space="preserve"><value>The previous version was restored. The cause could not be determined; close the listed programs and retry.</value></data>
+  <data name="Update_RetryInstallation" xml:space="preserve"><value>Retry installation</value></data>
+  <data name="Update_CloseRetryCount" xml:space="preserve"><value>Close {0} and retry installation</value></data>
 </root>
