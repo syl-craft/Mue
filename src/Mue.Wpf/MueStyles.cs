@@ -82,7 +82,7 @@ public static class MueStyles
         }
         if (Fallback.Count > 0 && app.Resources.MergedDictionaries.Contains(Fallback) == false)
             app.Resources.MergedDictionaries.Insert(0, Fallback);
-        foreach (var window in app.Windows.OfType<Window>().Where(window => window is UpdatesDialog or UpdateBlockersDialog))
+        foreach (var window in app.Windows.OfType<Window>().Where(window => window is UpdatesDialog or UpdateBlockersDialog or ReleaseNotesDialog))
             PaintIfManaged(window, EffectivePalette());
     }
 
@@ -140,6 +140,7 @@ public static class MueStyles
         var highlight = SystemColors.HighlightBrush;
         return new (string, Brush)[]
         {
+            ("Brush.NotesCheck", window), ("Brush.NotesNewText", text), ("Brush.NotesFixText", text), ("Brush.NotesFixSurface", window), ("Brush.NotesSide", window), ("Brush.NotesCard", window), ("Brush.NotesStage", window), ("Brush.NotesCode", window),
             ("Brush.Success", text), ("Brush.Warning", text), ("Brush.WarningSurface", window), ("Brush.GroupRelay", text), ("Brush.GroupDirectory", text), ("Brush.GroupFiles", text), ("Brush.ProgressTrack", text), ("Brush.Footer", window), ("Brush.ActionForeground", ActionForeground()), ("Brush.DangerForeground", window),
             ("Brush.Accent", highlight), ("Brush.AccentBorderSoft", highlight), ("Brush.AccentSelected", window),
             ("Brush.AccentText", text), ("Brush.AccentTint", window), ("Brush.AccentTintStrong", window),

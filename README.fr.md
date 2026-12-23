@@ -140,3 +140,5 @@ Tant que Mue n'est pas sur nuget.org, ajoutez d'abord le flux local : voir [Publ
 MIT, voir [LICENSE](LICENSE).
 
 Pour traiter les installations échouées au démarrage : `await Mue.Wpf.UpdatesDialog.HandleLaunchAsync(service, host, mainWindow)` (ou Avalonia), après ouverture de la fenêtre principale. Appeler `UpdatePaths.LeaveInstallDirectory()` avant de lancer des enfants. Voir le [guide](docs/guide.fr.md#démarrage-dossiers-courants-et-retour-arrière-080).
+
+Nouveautés intégrées après installation : diaporama d’images/GIF, historique natif, compteurs cumulés et cache hors ligne. Voir [l’intégration 0.9.0](docs/release-notes.md).

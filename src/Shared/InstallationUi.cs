@@ -145,7 +145,7 @@ internal static class InstallationUi
         var border = new FrameworkElementFactory(typeof(Border));
         border.SetValue(Border.BackgroundProperty, new TemplateBindingExtension(Button.BackgroundProperty));
         border.SetValue(Border.BorderBrushProperty, new TemplateBindingExtension(Button.BorderBrushProperty));
-        border.SetValue(Border.BorderThicknessProperty, new Thickness(1));
+        border.SetValue(Border.BorderThicknessProperty, new TemplateBindingExtension(Button.BorderThicknessProperty));
         border.SetValue(Border.CornerRadiusProperty, new CornerRadius(radius));
         border.SetValue(Border.PaddingProperty, new TemplateBindingExtension(Button.PaddingProperty));
         var line = new FrameworkElementFactory(typeof(StackPanel));
@@ -198,6 +198,7 @@ internal static class InstallationUi
             };
             border.Bind(Border.BackgroundProperty, new global::Avalonia.Data.Binding("Background") { Source = parent });
             border.Bind(Border.BorderBrushProperty, new global::Avalonia.Data.Binding("BorderBrush") { Source = parent });
+            border.Bind(Border.BorderThicknessProperty, new global::Avalonia.Data.Binding("BorderThickness") { Source = parent });
             border.Bind(Border.PaddingProperty, new global::Avalonia.Data.Binding("Padding") { Source = parent });
             var focus = new Border
             {
@@ -618,5 +619,20 @@ internal sealed class InstallationMeter : Grid
     {
         InstallationUi.Resource(_fill, "Background", color);
         InstallationMotion.Meter(_scale, value);
+    }
+}
+
+internal sealed class InstallationSuccessMark : Grid
+{
+    public InstallationSuccessMark()
+    {
+        Width = Height = 64;
+        var outer = new Ellipse { Width = 56, Height = 56, StrokeThickness = 4 };
+        var inner = new Ellipse { Width = 40, Height = 40 };
+        InstallationUi.Resource(outer, "Stroke", "Brush.Success"); InstallationUi.Resource(inner, "Fill", "Brush.Success");
+        Children.Add(outer); Children.Add(inner);
+        var check = InstallationUi.Text("✓", 28, "Brush.ActionForeground", true); check.HorizontalAlignment = HorizontalAlignment.Center;
+        // La coche blanche reste lisible sur le vert en clair et en sombre.
+        InstallationUi.Resource(check, "Foreground", "Brush.NotesCheck"); Children.Add(check);
     }
 }

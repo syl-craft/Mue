@@ -14,6 +14,8 @@ internal static class WpfTestHost
         var ready = new TaskCompletionSource<Dispatcher>();
         var thread = new Thread(() =>
         {
+            // Captures déterministes, y compris si plusieurs suites WPF partagent le bureau.
+            System.Windows.Media.RenderOptions.ProcessRenderMode = System.Windows.Interop.RenderMode.SoftwareOnly;
             var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
             MueStyles.AddMissingDefaults(app);
             ready.SetResult(Dispatcher.CurrentDispatcher);

@@ -32,6 +32,14 @@
       <SolidColorBrush x:Key="Brush.Footer" Color="#FAFAFA"/>
       <SolidColorBrush x:Key="Brush.ActionForeground" Color="#FFFFFF"/>
       <SolidColorBrush x:Key="Brush.DangerForeground" Color="#FFFFFF"/>
+      <SolidColorBrush x:Key="Brush.NotesNewText" Color="#00559A"/>
+      <SolidColorBrush x:Key="Brush.NotesFixText" Color="#0B5E0B"/>
+      <SolidColorBrush x:Key="Brush.NotesFixSurface" Color="#E3F2E1"/>
+      <SolidColorBrush x:Key="Brush.NotesSide" Color="#F7F7F7"/>
+      <SolidColorBrush x:Key="Brush.NotesCard" Color="#FFFFFF"/>
+      <SolidColorBrush x:Key="Brush.NotesStage" Color="#FFFFFF"/>
+      <SolidColorBrush x:Key="Brush.NotesCheck" Color="#FFFFFF"/>
+      <SolidColorBrush x:Key="Brush.NotesCode" Color="#F0F0F0"/>
 </ResourceDictionary>
     <ResourceDictionary x:Key="Dark">
       <SolidColorBrush x:Key="Brush.Accent" Color="#4CA6FF"/>
@@ -65,6 +73,14 @@
       <SolidColorBrush x:Key="Brush.Footer" Color="#1C1C1C"/>
       <SolidColorBrush x:Key="Brush.ActionForeground" Color="#0A1A2A"/>
       <SolidColorBrush x:Key="Brush.DangerForeground" Color="#202020"/>
+      <SolidColorBrush x:Key="Brush.NotesNewText" Color="#9CCBFF"/>
+      <SolidColorBrush x:Key="Brush.NotesFixText" Color="#9BDC92"/>
+      <SolidColorBrush x:Key="Brush.NotesFixSurface" Color="#1E3A1C"/>
+      <SolidColorBrush x:Key="Brush.NotesSide" Color="#1C1C1C"/>
+      <SolidColorBrush x:Key="Brush.NotesCard" Color="#262626"/>
+      <SolidColorBrush x:Key="Brush.NotesStage" Color="#161616"/>
+      <SolidColorBrush x:Key="Brush.NotesCheck" Color="#FFFFFF"/>
+      <SolidColorBrush x:Key="Brush.NotesCode" Color="#333333"/>
 </ResourceDictionary>
   </ResourceDictionary.ThemeDictionaries>
   <ControlTheme x:Key="SecondaryButton" TargetType="Button">

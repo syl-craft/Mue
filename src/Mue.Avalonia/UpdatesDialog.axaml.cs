@@ -23,9 +23,17 @@ public partial class UpdatesDialog : Window
         if (outcome.Result == UpdateLaunchResult.Succeeded)
         {
             if (!options.ShowSuccessWindow || !owner.IsVisible) return outcome;
+            var history = await updates.GetHistoryAsync(outcome, host.NotesSource);
+            if (!owner.IsVisible) return outcome;
             var success = new UpdateBlockersDialog(updates.BlockerQuery, new([]), host, UpdateShutdownBehavior.Refuse)
-            { ApplicationIcon = options.ApplicationIcon, AllNotes = () => OpenLink(host.ReleasePage(outcome.CurrentVersion.TrimStart('v'))) };
-            success.ShowSuccess(outcome);
+            { ApplicationIcon = options.ApplicationIcon };
+            success.AllNotes = () =>
+            {
+                if (history.Versions.Count == 0) { OpenLink(host.ReleasePage(outcome.CurrentVersion.TrimStart('v'))); return; }
+                var notes = new ReleaseNotesDialog(history, host);
+                _ = notes.ShowDialog<bool?>(success);
+            };
+            success.ShowSuccess(outcome, history, host.MediaCache);
             await success.ShowDialog<bool?>(owner);
             return outcome;
         }

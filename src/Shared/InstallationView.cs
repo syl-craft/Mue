@@ -62,6 +62,23 @@ internal sealed class InstallationView : Grid
         Padding = new Thickness(16, 6, 16, 6)
     };
 
+    private SuccessNotesPanel? _successNotes;
+    private UpdateHistory? _history;
+    private UpdateMediaCache? _cache;
+    private Window? _notesOwner;
+    private readonly StackPanel _counts = new() { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+    internal Task NotesReady => _successNotes?.Ready ?? Task.CompletedTask;
+    internal void SetHistory(Window owner, UpdateHistory history, UpdateMediaCache cache)
+    {
+        _history = history; _cache = cache; _notesOwner = owner;
+        _successNotes?.Dispose(); _successNotes = new(owner, history.InstalledNotes, cache);
+        _notesCard.Child = _successNotes; _notesCard.Padding = new Thickness(0); _notesCard.BorderThickness = new Thickness(0);
+        InstallationUi.Resource(_notesCard, "Background", "Brush.Surface");
+        _counts.Children.Clear(); _counts.Children.Add(ReleaseNotesUi.Pill(UpdateTexts.F("Notes_NewsCount", history.NewsCount), false));
+        _counts.Children.Add(ReleaseNotesUi.Pill(UpdateTexts.F("Notes_FixCount", history.FixCount), true));
+        if (_head.ColumnDefinitions.Count == 2) { _head.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto }); InstallationUi.Add(_head, _counts, 0, 2); }
+        Resize(_layoutWidth);
+    }
     private readonly InstallationRing _ring = new();
     private readonly InstallationMeter _bar = new();
     private readonly TextBlock _barLabel = InstallationUi.Text("", 12, "Brush.TextDetail");
@@ -214,8 +231,19 @@ internal sealed class InstallationView : Grid
         Resize(720);
     }
 
+    private double _layoutWidth = 720;
     private void Resize(double width)
     {
+        _layoutWidth = width;
+        var success = _lastPhase == UpdateInstallationPhase.Succeeded;
+        InstallationUi.Visible(_counts, success && width >= 620);
+        if (success)
+        {
+            _head.Margin = new Thickness(32, 18, 32, 14); _head.ColumnDefinitions[0].Width = new GridLength(64);
+            var successRing = (Viewbox)_head.Children[0]; successRing.Width = successRing.Height = 64;
+            Heading.FontSize = 22; Explanation.Text = ""; _actions.Margin = new Thickness(0); CloseButton.MinWidth = 140;
+            return;
+        }
         var compact = width < 620;
         _head.Margin = new Thickness(compact ? 20 : 32, 16, compact ? 20 : 32, 12);
         _head.ColumnDefinitions[0].Width = new GridLength(compact ? 112 : 184);
@@ -283,7 +311,7 @@ internal sealed class InstallationView : Grid
         InstallationUi.Resource(CloseButton, "Background", p.Phase == UpdateInstallationPhase.Failed ? "Brush.Danger" : "Brush.Accent");
         InstallationUi.Resource(CloseButton, "Foreground", p.Phase == UpdateInstallationPhase.Failed ? "Brush.DangerForeground" : "Brush.ActionForeground");
         InstallationUi.Resource(CloseButton, "BorderBrush", p.Phase == UpdateInstallationPhase.Failed ? "Brush.Danger" : "Brush.Accent");
-        if (!p.Busy && !CloseButton.IsEnabled)
+        if (!p.Busy && !CloseButton.IsEnabled && p.Phase != UpdateInstallationPhase.Succeeded)
         {
             InstallationUi.Resource(CloseButton, "Background", "Brush.SurfaceMuted");
             InstallationUi.Resource(CloseButton, "Foreground", "Brush.TextDetail");
@@ -320,7 +348,7 @@ internal sealed class InstallationView : Grid
         }
 
         _wasInstalling = p.Phase == UpdateInstallationPhase.Installing;
-        if (p.Phase == UpdateInstallationPhase.Succeeded)
+        if (p.Phase == UpdateInstallationPhase.Succeeded && _successNotes == null)
         {
             _notes.Children.Clear();
             _notes.Children.Add(InstallationUi.Text(UpdateTexts.F("Install_NotesTitle", UpdateInstallationPresentation.Version(p.TargetVersion)), 11, "Brush.TextDetail", true));
@@ -371,19 +399,31 @@ internal sealed class InstallationView : Grid
             }
         }
 
+        if (p.Phase == UpdateInstallationPhase.Succeeded && _successNotes != null)
+        {
+            Heading.Text = UpdateTexts.T("Notes_Heading");
+            StateLabel.Text = string.IsNullOrEmpty(p.CurrentVersion) ? p.Eyebrow : UpdateTexts.F("Notes_FinishedTransition", p.CurrentVersion.TrimStart('v'), p.TargetVersion.TrimStart('v')).ToUpper(UpdateTexts.Formatting);
+            ((Viewbox)_head.Children[0]).Child = new InstallationSuccessMark();
+            Explanation.Text = ""; InstallationUi.Visible(_notesCard, true); Resize(_layoutWidth);
+        }
         ShowRows(rows, p.Busy);
     }
 
     public void ResetMotion()
     {
         _ring.ResetMotion();
+        _successNotes?.RefreshMotion();
         _layoutKey = "";
         _wasInstalling = false;
         _breathing?.Dispose();
         _breathing = null;
     }
 
-    public void InvalidateText() => _layoutKey = "";
+    public void InvalidateText()
+    {
+        _layoutKey = "";
+        if (_history != null && _cache != null && _notesOwner != null) SetHistory(_notesOwner, _history, _cache);
+    }
     private void ShowRows(IReadOnlyList<UpdateBlocker> blockers, bool busy)
     {
         var key = "rows:" + string.Join(";", blockers.Select(b => $"{b.Pid}:{b.Started}"));

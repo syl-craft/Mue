@@ -72,3 +72,5 @@ Les captures vivent sous `artifacts/redesign/wpf/net8/`, `artifacts/redesign/ava
 | Reconnexion spécifique aux clients de la démonstration | Parents réels et explication générique des sessions | L’hôte ne fournit pas de commande de reconnexion propre à chaque client |
 
 La validation automatique couvre la logique, les consentements, les marqueurs, les ressources, les états accessibles et les valeurs finales en mouvement réduit. Le rendu à 125/150 % est obtenu avec la densité des bitmaps, sans modifier le réglage de la machine. Les particularités du chrome système et le réglage macOS doivent encore être observés sur une vraie session macOS ; aucune application hôte réelle n’est lancée par ces captures.
+
+La version 0.9.0 remplace le contenu du succès par les [nouveautés intégrées](release-notes.md), dans la même fenêtre et avec le même pied. Les autres états et la résolution des bloqueurs gardent le parcours 0.8.0.

@@ -1,5 +1,15 @@
 # Historique
 
+## 0.9.0 — 2026-12-23
+
+### Nouveautés
+
+- **Nouveautés intégrées après une mise à jour.** L’écran Terminé montre les images et GIF des nouveautés de la version installée, avec précédent/suivant, barres cliquables et avance toutes les six secondes. Sans média disponible, les nouveautés restent en texte. Les compteurs cumulent les versions intermédiaires depuis la version précédente.
+- **Fenêtre Nouveautés de l’application.** Historique au clavier, version installée, dates, sections colorées, gras, code, liens HTTPS et cadres de médias, en contrôles natifs WPF et Avalonia. Le pied conserve GitHub et Fermer ; aucune note disponible conserve l’ouverture GitHub existante.
+- **Sources et rendu partagés.** Markdig (MIT) produit les blocs/inlines/médias neutres ; `IUpdateNotesSource`, `UpdateHistory` et `UpdateVersionNotes` permettent de fournir un CHANGELOG embarqué. Le backend Velopack conserve les `NotesMarkdown` des versions complètes des flux lus ; le reçu d’installation garde cet historique au redémarrage.
+- **Images hors ligne et mouvement réduit.** Cache HTTPS atomique dans les données locales de l’application (15 s, 20 Mio par fichier), décodage hors UI via SkiaSharp (MIT), une trame réutilisée par média, bornes de pixels et de mémoire. Première trame et diaporama manuel lorsque les mouvements sont réduits ; arrêt des GIF au masquage, au changement de version et à la fermeture.
+- **Validation commune.** Tests du vrai CHANGELOG DockPad, cumul, reprise du reçu, liens, cache hors ligne, tailles/délais/redirections ; tests et captures des deux fenêtres dans les deux adaptateurs. Textes français/anglais complets (169 clés). Détails, mesures et intégration dans [la documentation](docs/release-notes.md).
+
 ## 0.8.0 — à paraître
 
 - Refonte animée validée : WPF et Avalonia compilent la même structure et le même comportement pour la recherche des bloqueurs, les cartes par raison, les fermetures/relances et les étapes d’installation. Anneau 184 px, points pulsés puis éjectés, coches animées, tourniquets et bouton principal décrivant l’opération. Fenêtre 720 × 660, liste défilante, contrôles au clavier, noms accessibles et annonces d’état traduites.

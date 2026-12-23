@@ -10,6 +10,9 @@ internal static class ContrastPairs
 
     public static readonly (string Text, string Background)[] All =
     [
+        ("Brush.NotesNewText", "Brush.AccentTint"), ("Brush.NotesNewText", "Brush.NotesCard"), ("Brush.NotesNewText", "Brush.NotesSide"),
+        ("Brush.NotesFixText", "Brush.NotesFixSurface"), ("Brush.NotesFixText", "Brush.NotesCard"), ("Brush.NotesFixText", "Brush.NotesSide"),
+        ("Brush.Text", "Brush.NotesCode"), ("Brush.Text", "Brush.NotesCard"), ("Brush.TextDetail", "Brush.NotesCard"),
         ("Brush.Text", "Brush.Surface"), ("Brush.Text", "Brush.SurfaceCard"), ("Brush.Text", "Brush.AccentTint"),
         ("Brush.Text", "Brush.DangerSurface"),
         ("Brush.TextLabel", "Brush.Surface"), ("Brush.TextLabel", "Brush.SurfaceCard"), ("Brush.TextLabel", "Brush.SurfaceMuted"),

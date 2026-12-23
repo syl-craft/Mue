@@ -519,3 +519,5 @@ sur une machine Windows hors bac à sable avec `--filter "Category=RealMachine"`
 désactivés. Les tests natifs Mac portent `RealMachine` et `MacNative` ; ils sont ignorés hors
 macOS 15+. Sur Mac, les lancer avec `dotnet test tests/Mue.Tests/Mue.Tests.csproj -m:4 --filter "Category=MacNative"`.
 Les tests HTTP utilisent des réponses simulées, sans accès réseau.
+
+Depuis 0.9.0, le succès affiche les nouveautés et ouvre un historique natif. Voir [sources, Markdown, médias et migration des hôtes](release-notes.md).
