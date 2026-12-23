@@ -1,5 +1,9 @@
 # Historique
 
+## 0.7.1 — 2026-12-23
+
+- `Mue.Avalonia` passe à Avalonia 12.2.2 (version exacte, comme avant pour 12.1.4) : une appli Avalonia doit employer la même version. Demandé par AlterVNC.
+
 ## 0.7.0 — 2026-12-21
 
 - Option `UpdateServiceOptions.AutomaticCheck` : `Periodic` (défaut, inchangé : 20 s après le lancement, puis toutes les 15 min, au plus une fois toutes les 6 h) ou `AtStartup` (une seule recherche, 20 s après le lancement, même si la dernière date de moins de 6 h ; plus aucun réveil ensuite). La permission (`CanSearch`) et la préférence (`Automatic`) restent respectées. Demandé par AlterVNC.
