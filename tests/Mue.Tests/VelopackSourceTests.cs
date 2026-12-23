@@ -18,7 +18,9 @@ public sealed class VelopackSourceTests : IDisposable
     {
         using var handler = new GithubHandler();
         using var http = new HttpClient(handler);
-        var release = await Backend(http).CheckAsync(CancellationToken.None);
+        var backend = Backend(http);
+        var release = await backend.CheckAsync(CancellationToken.None);
+        Assert.Equal("1.0.1", Assert.Single(await backend.GetNotesAsync()).Version);
         Assert.Equal("1.0.1", release?.Version);
         Assert.Equal(2, handler.Requests.Count);
         Assert.EndsWith("/releases/latest", handler.Requests[0]);
@@ -98,6 +100,7 @@ public sealed class VelopackSourceTests : IDisposable
                 ? JsonSerializer.Serialize(latest) : JsonSerializer.Serialize(new[] { higher, latest }))
                 : JsonSerializer.Serialize(new { Assets = new[] { new
                 {
+                    NotesMarkdown = "### Nouveautés\n- **Notes du flux.** Texte",
                     PackageId = "App", Version = url.Contains("higher") ? "9.0.0" : "1.0.1", Type = "Full",
                     FileName = "App-full.nupkg", SHA1 = new string('a', 40), SHA256 = new string('b', 64), Size = 100,
                 } } });

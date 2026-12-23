@@ -37,6 +37,7 @@ public enum AutomaticCheck
 
 public sealed record UpdateServiceOptions
 {
+    public IUpdateNotesSource? NotesSource { get; init; }
     public IUpdatePendingStore PendingStore { get; init; } = new MemoryUpdatePendingStore();
     public IUpdateLog Log { get; init; } = new SilentUpdateLog();
     public IUpdateSchedule Schedule { get; init; } = new MemoryUpdateSchedule();

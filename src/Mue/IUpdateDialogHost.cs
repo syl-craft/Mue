@@ -19,4 +19,6 @@ public interface IUpdateDialogHost
     IUpdateBlockerFinder Finder { get; }
     string ReleasePage(string version);
     string LatestReleasePage { get; }
+    IUpdateNotesSource? NotesSource => null;
+    UpdateMediaCache? MediaCache => null;
 }

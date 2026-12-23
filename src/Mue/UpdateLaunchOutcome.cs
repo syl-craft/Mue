@@ -7,9 +7,13 @@ public sealed record UpdateLaunchOutcome(UpdateLaunchResult Result, string? Expe
     public string? PreviousVersion { get; init; }
     public TimeSpan? Duration { get; init; }
     public string Notes { get; init; } = "";
+    public IReadOnlyList<UpdateVersionNotes> History { get; init; } = [];
 }
 
-public sealed record UpdateInstallationReceipt(string PreviousVersion, string TargetVersion, DateTimeOffset StartedAt, string Notes);
+public sealed record UpdateInstallationReceipt(string PreviousVersion, string TargetVersion, DateTimeOffset StartedAt, string Notes)
+{
+    public IReadOnlyList<UpdateVersionNotes> History { get; init; } = [];
+}
 
 /// <summary>Extension facultative du marqueur existant pour la confirmation après redémarrage.</summary>
 public interface IUpdateInstallationStore
