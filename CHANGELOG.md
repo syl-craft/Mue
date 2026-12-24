@@ -10,7 +10,7 @@
 - **Images hors ligne et mouvement réduit.** Cache HTTPS atomique dans les données locales de l’application (15 s, 20 Mio par fichier), décodage hors UI via SkiaSharp (MIT), une trame réutilisée par média, bornes de pixels et de mémoire. Première trame et diaporama manuel lorsque les mouvements sont réduits ; arrêt des GIF au masquage, au changement de version et à la fermeture.
 - **Validation commune.** Tests du vrai CHANGELOG DockPad, cumul, reprise du reçu, liens, cache hors ligne, tailles/délais/redirections ; tests et captures des deux fenêtres dans les deux adaptateurs. Textes français/anglais complets (169 clés). Détails, mesures et intégration dans [la documentation](docs/release-notes.md).
 
-## 0.8.0 — à paraître
+## 0.8.0 — 2026-12-23
 
 - Refonte animée validée : WPF et Avalonia compilent la même structure et le même comportement pour la recherche des bloqueurs, les cartes par raison, les fermetures/relances et les étapes d’installation. Anneau 184 px, points pulsés puis éjectés, coches animées, tourniquets et bouton principal décrivant l’opération. Fenêtre 720 × 660, liste défilante, contrôles au clavier, noms accessibles et annonces d’état traduites.
 - Animations natives (WPF DoubleAnimation/keyframes, Avalonia Animation/Transitions), sans dépendance ajoutée. Réglages Windows et macOS de réduction des animations suivis pendant l’affichage. Palettes LIGHT/DARK et dix jetons de couleur supplémentaires, surchargeables par l’hôte ; contraste AA vérifié, y compris les boutons survolés/enfoncés et le contraste élevé WPF.
